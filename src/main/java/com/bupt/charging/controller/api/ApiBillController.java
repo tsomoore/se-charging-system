@@ -17,8 +17,25 @@ public class ApiBillController {
     private final BillingService billingService;
     private final UserService userService;
 
+    @GetMapping
+    public ResponseEntity<?> queryBillInfo(@RequestParam(required = false) Long vehicleId,
+                                           @RequestParam(required = false) Long ownerId,
+                                           Principal principal) {
+        User user = userService.findByUsername(principal.getName()).orElseThrow();
+        if (vehicleId != null) {
+            return ResponseEntity.ok(billingService.queryBillInfo(vehicleId));
+        }
+        if (ownerId != null) {
+            if (user.getRole() != UserRole.ADMIN && !user.getId().equals(ownerId)) {
+                return ResponseEntity.status(403).body(Map.of("error", "无权查看"));
+            }
+            return ResponseEntity.ok(billingService.queryBillInfoByOwner(ownerId));
+        }
+        return ResponseEntity.ok(billingService.queryBillInfoByOwner(user.getId()));
+    }
+
     @GetMapping("/{id}")
-    public ResponseEntity<?> findById(@PathVariable Long id, Principal principal) {
+    public ResponseEntity<?> queryBillInfoById(@PathVariable Long id, Principal principal) {
         User user = userService.findByUsername(principal.getName()).orElseThrow();
         return billingService.findById(id)
                 .map(b -> {

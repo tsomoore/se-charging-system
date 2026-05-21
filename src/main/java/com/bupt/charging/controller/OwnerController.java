@@ -41,7 +41,7 @@ public class OwnerController {
         model.addAttribute("requests", requestService.findBySubmitter(user.getId()));
         model.addAttribute("sessions", sessionService.findByOwner(user.getId()));
         model.addAttribute("activeSessions", sessionService.findActiveByOwner(user.getId()));
-        model.addAttribute("bills", billingService.findByOwner(user.getId()));
+        model.addAttribute("bills", billingService.queryBillInfoByOwner(user.getId()));
         model.addAttribute("fastQueueSize", queueService.sharedWaitingSize(PileType.FAST));
         model.addAttribute("slowQueueSize", queueService.sharedWaitingSize(PileType.SLOW));
         return "owner/dashboard";
@@ -204,10 +204,10 @@ public class OwnerController {
 
     /** 查看所有账单 */
     @GetMapping("/bills")
-    public String bills(Principal principal, Model model) {
+    public String queryBillInfo(Principal principal, Model model) {
         User user = userService.findByUsername(principal.getName()).orElseThrow();
         model.addAttribute("user", user);
-        model.addAttribute("bills", billingService.findByOwner(user.getId()));
+        model.addAttribute("bills", billingService.queryBillInfoByOwner(user.getId()));
         return "owner/bills";
     }
 

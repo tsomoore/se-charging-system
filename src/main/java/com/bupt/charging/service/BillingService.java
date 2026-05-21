@@ -174,8 +174,12 @@ public class BillingService {
         return billRepository.findBySessionId(sessionId);
     }
 
-    public List<Bill> findByOwner(Long ownerId) {
+    public List<Bill> queryBillInfoByOwner(Long ownerId) {
         return billRepository.findBySession_Vehicle_Owner_Id(ownerId);
+    }
+
+    public List<Bill> queryBillInfo(Long vehicleId) {
+        return billRepository.findBySession_Vehicle_Id(vehicleId);
     }
 
     public List<Bill> findUnpaid() {

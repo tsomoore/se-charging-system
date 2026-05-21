@@ -19,4 +19,7 @@ public interface BillRepository extends JpaRepository<Bill, Long> {
 
     /** 按车主查（通过 Session → Vehicle → Owner） */
     List<Bill> findBySession_Vehicle_Owner_Id(Long ownerId);
+
+    /** 按车辆查（通过 Session → Vehicle） */
+    List<Bill> findBySession_Vehicle_Id(Long vehicleId);
 }

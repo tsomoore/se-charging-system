@@ -128,7 +128,7 @@ public class SchedulingService {
         if (candidatePiles.isEmpty()) return;
 
         // 计算每桩的总完成时间
-        double ownChargeTime = estimateChargeMinutes(type);
+        double ownChargeTime = estimateChargeMinutes(type, firstCar.getRequestedKwh());
         ChargingPile bestPile = null;
         double bestTotalTime = Double.MAX_VALUE;
 
@@ -355,7 +355,7 @@ public class SchedulingService {
                               || p.getStatus() == PileStatus.OCCUPIED)
                     .toList();
 
-            double ownChargeTime = estimateChargeMinutes(type);
+        double ownChargeTime = estimateChargeMinutes(type, firstCar.getRequestedKwh());
             ChargingPile bestPile = null;
             double bestTotalTime = Double.MAX_VALUE;
 

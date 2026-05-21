@@ -321,5 +321,14 @@
 <script>lucide.createIcons();</script>
 <script th:src="@{/js/api.js}"></script>
 <script th:src="@{/js/ws.js}"></script>
+<script>
+ChargingWS.subscribeAdmin(
+    function(piles) { /* all piles */ },
+    function(queue) { /* fast queue */ },
+    function(queue) { /* slow queue */ },
+    function(sessions) { /* sessions */ },
+    function(bills) { /* bills */ }
+);
+</script>
 </body>
 </html>

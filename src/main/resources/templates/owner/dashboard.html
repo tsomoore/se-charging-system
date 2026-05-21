@@ -403,6 +403,32 @@
 <script>lucide.createIcons();</script>
 <script th:src="@{/js/api.js}"></script>
 <script th:src="@{/js/ws.js}"></script>
+<script>
+ChargingWS.subscribeOwner(
+    function(pile) { /* pile-status update */ },
+    function(queue) { document.querySelector('.stat-card:nth-child(1) .stat-value').textContent = queue.length; },
+    function(queue) { document.querySelector('.stat-card:nth-child(2) .stat-value').textContent = queue.length; },
+    function(sessions) {
+        var active = (sessions || []).filter(function(s) { return s.status === 'CHARGING'; });
+        var el = document.querySelector('.stat-card:nth-child(3) .stat-value');
+        if (el) el.textContent = active.length;
+        var done = (sessions || []).filter(function(s) { return s.status === 'COMPLETED' && s.reason === '已达到请求电量'; });
+        if (done.length > 0) {
+            var sn = done[done.length - 1].sessionNumber;
+            if (window._lastCompleted !== sn) {
+                window._lastCompleted = sn;
+            var msg = '充电完成！会话 ' + window._lastCompleted + ' 已达到请求电量';
+            var div = document.createElement('div');
+            div.className = 'alert alert-success';
+            div.innerHTML = '<i data-lucide="check-circle"></i> ' + msg;
+            var container = document.querySelector('.container');
+            if (container) { container.insertBefore(div, container.firstChild); lucide.createIcons(); }
+            setTimeout(function() { if (div.parentNode) div.remove(); }, 8000);
+        }
+    },
+    function(bills) { /* bills update */ }
+);
+</script>
 <!-- 倒计时：实时计算 CHARGING 会话剩余时间 -->
 <script>
 (function() {

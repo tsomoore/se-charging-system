@@ -21,12 +21,13 @@ public class ApiRequestController {
     @PostMapping
     public ResponseEntity<?> submit(@RequestParam Long vehicleId,
                                     @RequestParam PileType pileType,
+                                    @RequestParam(required = false) Double requestedKwh,
                                     Principal principal) {
         User user = userService.findByUsername(principal.getName()).orElseThrow();
         try {
-            ChargingRequest req = requestService.submitRequest(user, vehicleId, pileType, null);
+            ChargingRequest req = requestService.submitRequest(user, vehicleId, pileType, requestedKwh);
             schedulingService.processNewRequest(req);
-            return ResponseEntity.ok(Map.of("requestId", req.getId(), "requestNumber", req.getRequestNumber(), "status", req.getStatus().name()));
+            return ResponseEntity.ok(Map.of("requestId", req.getId(), "requestNumber", req.getRequestNumber(), "status", req.getStatus().name(), "requestedKwh", req.getRequestedKwh()));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }

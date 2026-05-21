@@ -68,45 +68,6 @@
         </div>
     </div>
 
-    <!-- ⏱ 时间模拟控制面板 -->
-    <div class="card" id="time-control-panel">
-        <h2>
-            <i data-lucide="clock"></i>
-            时间模拟控制
-        </h2>
-        <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:8px;">
-            <div>
-                <span style="font-size:var(--text-xs);color:var(--gray-500);">当前模拟时间</span>
-                <div style="font-size:var(--text-lg);font-weight:700;font-family:monospace;" id="sim-clock">--:--:--</div>
-            </div>
-            <div style="border-left:1px solid var(--gray-200);padding-left:16px;">
-                <span style="font-size:var(--text-xs);color:var(--gray-500);">模拟状态</span>
-                <div>
-                    <span class="badge badge-default" id="sim-status">未启动</span>
-                    <span style="font-size:var(--text-sm);color:var(--gray-500);margin-left:8px;" id="sim-scale-info"></span>
-                </div>
-            </div>
-            <div style="border-left:1px solid var(--gray-200);padding-left:16px;display:flex;gap:8px;flex-wrap:wrap;">
-                <button class="btn btn-sm btn-primary" id="btn-start-sim" onclick="startSim()">
-                    <i data-lucide="play" style="width:14px;height:14px;"></i>
-                    启动 10x
-                </button>
-                <button class="btn btn-sm btn-outline" id="btn-stop-sim" onclick="stopSim()" style="display:none;">
-                    <i data-lucide="square" style="width:14px;height:14px;"></i>
-                    停止
-                </button>
-                <button class="btn btn-sm" id="btn-scale-1" onclick="setScale(1)" style="display:none;">
-                    <i data-lucide="snail" style="width:14px;height:14px;"></i>
-                    1x
-                </button>
-                <button class="btn btn-sm btn-primary" id="btn-scale-10" onclick="setScale(10)" style="display:none;">
-                    <i data-lucide="zap" style="width:14px;height:14px;"></i>
-                    10x
-                </button>
-            </div>
-        </div>
-    </div>
-
     <!-- ── 充电桩状态总览 ── -->
     <div class="card">
         <h2>
@@ -358,78 +319,6 @@
 
 <!-- Lucide 图标渲染 -->
 <script>lucide.createIcons();</script>
-
-<!-- ⏱ 时间模拟脚本 -->
-<script>
-    let simPollTimer = null;
-
-    function updateClock(t) {
-        if (!t) {
-            document.getElementById('sim-clock').textContent = '--:--:--';
-            document.getElementById('sim-status').textContent = '未启动';
-            document.getElementById('sim-status').className = 'badge badge-default';
-            document.getElementById('sim-scale-info').textContent = '';
-            document.getElementById('btn-start-sim').style.display = '';
-            document.getElementById('btn-stop-sim').style.display = 'none';
-            document.getElementById('btn-scale-1').style.display = 'none';
-            document.getElementById('btn-scale-10').style.display = 'none';
-            return;
-        }
-        document.getElementById('sim-clock').textContent = t;
-        document.getElementById('sim-status').textContent = '运行中';
-        document.getElementById('sim-status').className = 'badge badge-success';
-        document.getElementById('btn-start-sim').style.display = 'none';
-        document.getElementById('btn-stop-sim').style.display = '';
-        document.getElementById('btn-scale-1').style.display = '';
-        document.getElementById('btn-scale-10').style.display = '';
-    }
-
-    async function fetchTimeStatus() {
-        try {
-            const resp = await fetch('/api/time/status');
-            const data = await resp.json();
-            document.getElementById('sim-scale-info').textContent = data.running ? (data.timeScale + 'x 倍速') : '';
-            if (data.running && data.currentTime) {
-                updateClock(data.currentTime.substring(11, 19));
-            } else {
-                updateClock(null);
-            }
-        } catch(e) {
-            updateClock(null);
-        }
-    }
-
-    async function startSim() {
-        await fetch('/api/time/start?epochTime=06:00&scale=10', {method:'POST'});
-        fetchTimeStatus();
-        startPolling();
-    }
-
-    async function stopSim() {
-        await fetch('/api/time/stop', {method:'POST'});
-        fetchTimeStatus();
-        stopPolling();
-    }
-
-    async function setScale(s) {
-        await fetch('/api/time/scale?scale=' + s, {method:'POST'});
-        fetchTimeStatus();
-    }
-
-    function startPolling() {
-        if (simPollTimer) return;
-        simPollTimer = setInterval(fetchTimeStatus, 1000);
-    }
-
-    function stopPolling() {
-        if (simPollTimer) { clearInterval(simPollTimer); simPollTimer = null; }
-        fetchTimeStatus();
-    }
-
-    // 页面加载时拉取状态
-    fetchTimeStatus();
-</script>
-
 <script th:src="@{/js/api.js}"></script>
 <script th:src="@{/js/ws.js}"></script>
 </body>

@@ -85,7 +85,6 @@ public class ChargingTimeoutTask {
                     log.info("会话 {} 已达到请求电量（{} kWh，实际充入 ≈{} kWh），自动结束",
                             s.getSessionNumber(), targetKwh, String.format("%.1f", energySoFar));
                     sessionService.endCharging(s.getId(), "已达到请求电量");
-                    pushService.pushSessions(s);
                 }
             }
         }

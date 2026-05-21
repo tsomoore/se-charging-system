@@ -267,7 +267,7 @@ public class AdminController {
 
     /** 报表页面 */
     @GetMapping("/reports")
-    public String reports(Model model) {
+    public String createReport(Model model) {
         model.addAttribute("dailyReport", reportService.dailyReport());
         model.addAttribute("weeklyReport", reportService.weeklyReport());
         model.addAttribute("monthlyReport", reportService.monthlyReport());

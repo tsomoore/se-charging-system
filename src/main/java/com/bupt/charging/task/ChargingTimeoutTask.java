@@ -1,6 +1,7 @@
 package com.bupt.charging.task;
 
 import com.bupt.charging.config.TimeProvider;
+import com.bupt.charging.config.WebSocketPushService;
 import com.bupt.charging.entity.ChargingSession;
 import com.bupt.charging.entity.PileType;
 import com.bupt.charging.entity.SessionStatus;
@@ -31,6 +32,7 @@ public class ChargingTimeoutTask {
     private final ConfigService configService;
     private final TimeProvider timeProvider;
     private final TransactionTemplate transactionTemplate;
+    private final WebSocketPushService pushService;
 
     private ScheduledExecutorService executor;
 
@@ -83,6 +85,7 @@ public class ChargingTimeoutTask {
                     log.info("会话 {} 已达到请求电量（{} kWh，实际充入 ≈{} kWh），自动结束",
                             s.getSessionNumber(), targetKwh, String.format("%.1f", energySoFar));
                     sessionService.endSession(s.getId(), "已达到请求电量");
+                    pushService.pushSessions(s);
                 }
             }
         }

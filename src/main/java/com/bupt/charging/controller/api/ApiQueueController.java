@@ -18,10 +18,10 @@ public class ApiQueueController {
     @GetMapping
     public ResponseEntity<?> getQueue() {
         return ResponseEntity.ok(Map.of(
-                "fastQueue", queueService.getSharedWaiting(PileType.FAST),
-                "slowQueue", queueService.getSharedWaiting(PileType.SLOW),
-                "fastQueueSize", queueService.sharedWaitingSize(PileType.FAST),
-                "slowQueueSize", queueService.sharedWaitingSize(PileType.SLOW)
+                "fastQueue", queueService.getQueue(PileType.FAST),
+                "slowQueue", queueService.getQueue(PileType.SLOW),
+                "fastQueueSize", queueService.getQueueSize(PileType.FAST),
+                "slowQueueSize", queueService.getQueueSize(PileType.SLOW)
         ));
     }
 }

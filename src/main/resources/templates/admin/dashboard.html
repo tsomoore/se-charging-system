@@ -24,6 +24,15 @@
                 <span th:text="${stationEnabled} ? '🟢 充电站运行中' : '🔴 充电站已暂停'">运行中</span>
             </button>
         </form>
+        <!-- 📋 调度请求 (scheduleRequest) -->
+        <form th:action="@{/admin/schedule-request}" method="post"
+              style="display:inline-block;margin-left:8px;">
+            <button type="submit" class="btn btn-sm btn-outline"
+                    style="padding:4px 12px;font-size:13px;">
+                <i data-lucide="play-circle" style="width:14px;height:14px;"></i>
+                调度请求
+            </button>
+        </form>
     </div>
 
     <!-- ── 消息提示 ── -->

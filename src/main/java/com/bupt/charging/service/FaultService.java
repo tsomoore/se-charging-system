@@ -193,7 +193,7 @@ public class FaultService {
         }
 
         // 1c. 共享等候区车辆
-        for (ChargingRequest req : queueService.getSharedWaiting(type)) {
+        for (ChargingRequest req : queueService.getQueue(type)) {
             allVehicles.add(new QueueEntry(req, req.getQueueNumber()));
         }
 
@@ -255,7 +255,7 @@ public class FaultService {
                 }
             }
         }
-        for (ChargingRequest req : queueService.getSharedWaiting(type)) {
+        for (ChargingRequest req : queueService.getQueue(type)) {
             allVehicles.add(new QueueEntry(req, req.getQueueNumber()));
         }
 

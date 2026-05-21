@@ -36,8 +36,8 @@ public class AdminController {
         User user = userService.findByUsername(principal.getName()).orElseThrow();
         model.addAttribute("user", user);
         model.addAttribute("piles", pileService.listAll());
-        model.addAttribute("fastQueue", queueService.getSharedWaiting(PileType.FAST));
-        model.addAttribute("slowQueue", queueService.getSharedWaiting(PileType.SLOW));
+        model.addAttribute("fastQueue", queueService.getQueue(PileType.FAST));
+        model.addAttribute("slowQueue", queueService.getQueue(PileType.SLOW));
         model.addAttribute("sessions", sessionService.findAllCharging());
         model.addAttribute("faults", faultService.findUnresolved());
         model.addAttribute("unpaidBills", billingService.findUnpaid());
@@ -49,6 +49,18 @@ public class AdminController {
         model.addAttribute("slowTotal", allPiles.stream().filter(p -> p.getType() == PileType.SLOW).count());
         model.addAttribute("stationEnabled", configService.get().isStationEnabled());
         return "admin/dashboard";
+    }
+
+    /** 调度请求 (scheduleRequest) — 手动触发调度 */
+    @PostMapping("/schedule-request")
+    public String scheduleRequest(RedirectAttributes ra) {
+        try {
+            schedulingService.scanAndProcessPending();
+            ra.addFlashAttribute("success", "调度请求已执行");
+        } catch (Exception e) {
+            ra.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/admin/dashboard";
     }
 
     /** 桩详情 */
@@ -149,11 +161,11 @@ public class AdminController {
 
     /** 查看排队详情 */
     @GetMapping("/queue")
-    public String viewQueue(Model model) {
-        model.addAttribute("fastQueue", queueService.getSharedWaiting(PileType.FAST));
-        model.addAttribute("slowQueue", queueService.getSharedWaiting(PileType.SLOW));
-        model.addAttribute("fastSize", queueService.sharedWaitingSize(PileType.FAST));
-        model.addAttribute("slowSize", queueService.sharedWaitingSize(PileType.SLOW));
+    public String getQueue(Model model) {
+        model.addAttribute("fastQueue", queueService.getQueue(PileType.FAST));
+        model.addAttribute("slowQueue", queueService.getQueue(PileType.SLOW));
+        model.addAttribute("fastSize", queueService.getQueueSize(PileType.FAST));
+        model.addAttribute("slowSize", queueService.getQueueSize(PileType.SLOW));
         model.addAttribute("availableCount", pileService.countAvailable());
         model.addAttribute("totalCount", pileService.listAll().size());
         return "admin/queue";

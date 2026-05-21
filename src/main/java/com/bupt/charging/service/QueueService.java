@@ -75,7 +75,7 @@ public class QueueService {
     }
 
     /** 获取共享等候区中某类型的全部请求（按创建时间升序，最早的在最前） */
-    public List<ChargingRequest> getSharedWaiting(PileType type) {
+    public List<ChargingRequest> getQueue(PileType type) {
         return requestRepository.findByRequestedPileTypeAndStatus(type, RequestStatus.QUEUED)
                 .stream()
                 .sorted(Comparator.comparing(ChargingRequest::getCreatedAt))
@@ -83,7 +83,7 @@ public class QueueService {
     }
 
     /** 共享等候区中某类型的人数 */
-    public long sharedWaitingSize(PileType type) {
+    public long getQueueSize(PileType type) {
         return requestRepository.countByRequestedPileTypeAndStatus(type, RequestStatus.QUEUED);
     }
 
@@ -203,8 +203,8 @@ public class QueueService {
 
     /** 推送队列状态变更 */
     private void pushQueues() {
-        pushService.pushFastQueue(getSharedWaiting(PileType.FAST));
-        pushService.pushSlowQueue(getSharedWaiting(PileType.SLOW));
+        pushService.pushFastQueue(getQueue(PileType.FAST));
+        pushService.pushSlowQueue(getQueue(PileType.SLOW));
     }
 
     // ==================== UC_09 管理员协调排队 ====================
@@ -221,7 +221,7 @@ public class QueueService {
             throw new IllegalStateException("仅排队中的请求可调整顺序");
         }
 
-        List<ChargingRequest> waiting = getSharedWaiting(req.getRequestedPileType());
+        List<ChargingRequest> waiting = getQueue(req.getRequestedPileType());
         int currentIdx = -1;
         for (int i = 0; i < waiting.size(); i++) {
             if (waiting.get(i).getId().equals(requestId)) {

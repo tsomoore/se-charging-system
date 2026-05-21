@@ -49,8 +49,8 @@ public class SchedulingService {
 
         // 1. 检查等候区容量（共享等候区 + 所有同类型桩队列，合计不超过 maxAvailableSlots）
         int maxSlots = configService.get().getMaxAvailableSlots();
-        long sharedSize = queueService.sharedWaitingSize(PileType.FAST)
-                        + queueService.sharedWaitingSize(PileType.SLOW);
+        long sharedSize = queueService.getQueueSize(PileType.FAST)
+                        + queueService.getQueueSize(PileType.SLOW);
         long pileQueueTotal = pileService.listAll().stream()
                 .mapToLong(p -> queueService.pileQueueSize(p.getId()))
                 .sum();
@@ -109,7 +109,7 @@ public class SchedulingService {
      * 供 FaultService 故障后重新调度调用。
      */
     public void tryScheduleFromShared(PileType type) {
-        List<ChargingRequest> shared = queueService.getSharedWaiting(type);
+        List<ChargingRequest> shared = queueService.getQueue(type);
         if (shared.isEmpty()) return;
 
         // 队首车（最早进入等候区的）
@@ -183,7 +183,7 @@ public class SchedulingService {
 
         if (freePiles.size() < 2) return;
 
-        List<ChargingRequest> waiting = new ArrayList<>(queueService.getSharedWaiting(type));
+        List<ChargingRequest> waiting = new ArrayList<>(queueService.getQueue(type));
         if (waiting.isEmpty()) return;
 
         log.info("§8a 批量调度：{} 类型有 {} 个空闲桩，{} 辆等候车",
@@ -332,7 +332,7 @@ public class SchedulingService {
     @Transactional
     public void scheduleAllFromShared(PileType type) {
         while (true) {
-            List<ChargingRequest> shared = queueService.getSharedWaiting(type);
+            List<ChargingRequest> shared = queueService.getQueue(type);
             if (shared.isEmpty()) break;
 
             ChargingRequest firstCar = shared.get(0);

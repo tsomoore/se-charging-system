@@ -14,6 +14,9 @@
         <span class="hint">
             管理员：<strong th:text="${user.name}"></strong>
         </span>
+        <span class="hint" style="margin-left:12px;font-family:monospace;font-size:14px;font-weight:600;"
+              id="sim-clock">--:--:--</span>
+        <span class="hint" style="font-size:11px;color:var(--gray-400);" id="sim-scale"></span>
         <!-- ⚡ 充电站全局启停 -->
         <form th:action="@{/admin/manage-charge-station}" method="post"
               style="display:inline-block;margin-left:12px;">
@@ -330,6 +333,27 @@
 <script>lucide.createIcons();</script>
 <script th:src="@{/js/api.js}"></script>
 <script th:src="@{/js/ws.js}"></script>
+<script>
+(function() {
+    function updateClock() {
+        fetch('/api/time/now').then(function(r) { return r.json(); }).then(function(d) {
+            document.getElementById('sim-clock').textContent = d.time;
+            var scale = d.scale;
+            if (scale > 1) {
+                document.getElementById('sim-scale').textContent = '⏩' + scale + 'x';
+            } else if (d.running) {
+                document.getElementById('sim-scale').textContent = '1x';
+            } else {
+                document.getElementById('sim-scale').textContent = '';
+            }
+        }).catch(function() {
+            document.getElementById('sim-clock').textContent = '--:--:--';
+        });
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
+})();
+</script>
 <script>
 ChargingWS.subscribeAdmin(
     function(piles) { /* all piles */ },

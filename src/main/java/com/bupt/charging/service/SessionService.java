@@ -162,9 +162,16 @@ public class SessionService {
         long minutes = java.time.Duration.between(session.getStartTime(), session.getEndTime()).toMinutes();
         session.setActualDurationMinutes((int) minutes);
 
-        // 估算消耗电量（简化：按时间和倍率反推）
+        // 计算消耗电量：按实际时长 × 功率
+        // 若请求指定了目标电量，不超过该值
         double power = powerKw(session.getPile().getType());
         double energy = minutes / 60.0 * power;
+        if (session.getRequest() != null && session.getRequest().getRequestedKwh() != null) {
+            double target = session.getRequest().getRequestedKwh();
+            if (energy > target) {
+                energy = target;
+            }
+        }
         session.setEnergyConsumed(Math.round(energy * 100.0) / 100.0);
 
         sessionRepository.save(session);

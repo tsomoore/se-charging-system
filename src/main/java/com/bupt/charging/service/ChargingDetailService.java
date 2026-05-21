@@ -94,11 +94,9 @@ public class ChargingDetailService {
 
     // ======== 私有方法 ========
 
-    private static int detailSeq = 0;
-
     private String generateDetailNumber() {
-        detailSeq++;
-        return "DTL-" + timeProvider.getNow().format(DateTimeFormatter.ofPattern("yyyyMMdd"))
-                + "-" + String.format("%03d", detailSeq);
+        String prefix = "DTL-" + timeProvider.getNow().format(DateTimeFormatter.ofPattern("yyyyMMdd")) + "-";
+        int maxSeq = detailRepository.findMaxSeqByPrefix(prefix + "%");
+        return prefix + String.format("%03d", maxSeq + 1);
     }
 }

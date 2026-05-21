@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<!-- 公共头部片段 — 被各页面 th:replace 引用 -->
+
+<head th:fragment="head(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${title} + ' — BUPT 充电站'">BUPT 充电站</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <!-- WebSocket 依赖 (CDN) -->
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/stompjs@2/lib/stomp.min.js"></script>
+</head>
+
+<nav th:fragment="navbar(active)" class="navbar">
+    <div class="nav-brand">⚡ BUPT 充电站</div>
+    <div class="nav-links">
+        <!-- 车主导航 -->
+        <a th:if="${#authorization.expression('hasRole(''OWNER'')')}"
+           th:href="@{/owner/dashboard}"
+           th:classappend="${active == 'owner' ? 'active' : ''}">车主中心</a>
+        <a th:if="${#authorization.expression('hasRole(''OWNER'')')}"
+           th:href="@{/owner/queue}"
+           th:classappend="${active == 'queue' ? 'active' : ''}">排队状态</a>
+
+        <!-- 管理员导航 -->
+        <a th:if="${#authorization.expression('hasRole(''ADMIN'')')}"
+           th:href="@{/admin/dashboard}"
+           th:classappend="${active == 'admin' ? 'active' : ''}">中控面板</a>
+        <a th:if="${#authorization.expression('hasRole(''ADMIN'')')}"
+           th:href="@{/admin/queue}"
+           th:classappend="${active == 'queue' ? 'active' : ''}">排队管理</a>
+        <a th:if="${#authorization.expression('hasRole(''ADMIN'')')}"
+           th:href="@{/admin/bills}"
+           th:classappend="${active == 'bills' ? 'active' : ''}">账单管理</a>
+
+        <!-- 退出 -->
+        <form th:action="@{/logout}" method="post" style="display:inline;margin-left:1em;">
+            <button type="submit" class="btn btn-sm btn-outline">退 出</button>
+        </form>
+    </div>
+</nav>
+</html>

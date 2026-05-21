@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<!-- ============================================================
+     公共头部片段 — v2 重构
+     用法: <head th:replace="fragments/header :: head(title)"></head>
+           <div th:replace="fragments/header :: navbar(active)"></div>
+     ============================================================ -->
+
+<!-- ===== HEAD 片段 ===== -->
+<head th:fragment="head(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${title} + ' — BUPT 充电站'">BUPT 充电站</title>
+
+    <!-- Favicon -->
+    <link rel="icon" type="image/png" th:href="@{/images/favicon.png}">
+
+    <!-- 样式：style.css 基础 + v2.css 渐进增强 -->
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/v2.css}">
+
+    <!-- Lucide Icons (CDN) -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- WebSocket 依赖 (CDN) -->
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/stompjs@2/lib/stomp.min.js"></script>
+</head>
+
+<!-- ===== NAVBAR 片段 ===== -->
+<nav th:fragment="navbar(active)" class="navbar">
+    <a class="nav-brand" th:href="@{/}">
+        <!-- Lucide: plug-zap icon for charging station brand -->
+        <i data-lucide="plug-zap" style="width:1.25rem;height:1.25rem;"></i>
+        BUPT 充电站
+    </a>
+
+    <div class="nav-links">
+        <!-- ── 车主导航 ── -->
+        <th:block th:if="${#authorization.expression('hasRole(''OWNER'')')}">
+            <a th:href="@{/owner/dashboard}"
+               th:classappend="${active == 'owner' ? 'active' : ''}">
+                <i data-lucide="layout-grid" style="width:1rem;height:1rem;"></i>
+                车主中心
+            </a>
+            <a th:href="@{/owner/queue}"
+               th:classappend="${active == 'queue' ? 'active' : ''}">
+                <i data-lucide="list-ordered" style="width:1rem;height:1rem;"></i>
+                排队状态
+            </a>
+            <a th:href="@{/owner/bills}"
+               th:classappend="${active == 'bills' ? 'active' : ''}">
+                <i data-lucide="receipt" style="width:1rem;height:1rem;"></i>
+                我的账单
+            </a>
+        </th:block>
+
+        <!-- ── 管理员导航 ── -->
+        <th:block th:if="${#authorization.expression('hasRole(''ADMIN'')')}">
+            <a th:href="@{/admin/dashboard}"
+               th:classappend="${active == 'admin' ? 'active' : ''}">
+                <i data-lucide="monitor" style="width:1rem;height:1rem;"></i>
+                中控面板
+            </a>
+            <a th:href="@{/admin/queue}"
+               th:classappend="${active == 'queue' ? 'active' : ''}">
+                <i data-lucide="list-ordered" style="width:1rem;height:1rem;"></i>
+                排队管理
+            </a>
+            <a th:href="@{/admin/bills}"
+               th:classappend="${active == 'bills' ? 'active' : ''}">
+                <i data-lucide="receipt" style="width:1rem;height:1rem;"></i>
+                账单管理
+            </a>
+            <a th:href="@{/admin/reports}"
+               th:classappend="${active == 'reports' ? 'active' : ''}">
+                <i data-lucide="bar-chart-3" style="width:1rem;height:1rem;"></i>
+                数据报表
+            </a>
+            <a th:href="@{/admin/config}"
+               th:classappend="${active == 'config' ? 'active' : ''}">
+                <i data-lucide="settings" style="width:1rem;height:1rem;"></i>
+                系统配置
+            </a>
+        </th:block>
+
+        <!-- ── 退出 ── -->
+        <form th:action="@{/logout}" method="post" style="display:inline;margin-left:1em;">
+            <button type="submit" class="btn btn-outline btn-sm">
+                <i data-lucide="log-out" style="width:1rem;height:1rem;"></i>
+                退 出
+            </button>
+        </form>
+    </div>
+</nav>
+
+</html>

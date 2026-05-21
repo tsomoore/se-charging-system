@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/header :: head('排队管理')"></head>
+<body>
+<div th:replace="fragments/header :: navbar('admin')"></div>
+
+<div class="container">
+    <!-- ── 页面标题 ── -->
+    <div class="page-header">
+        <h1>
+            <i data-lucide="list-ordered"></i>
+            排队管理
+        </h1>
+    </div>
+
+    <!-- ── 统计摘要 ── -->
+    <div class="stats-row">
+        <div class="stat-card">
+            <i data-lucide="zap" class="stat-icon" style="color:var(--fast-color);"></i>
+            <span class="stat-label">快充队列</span>
+            <span class="stat-value" th:text="${fastSize}">0</span>
+            <span class="stat-hint">人等待</span>
+        </div>
+        <div class="stat-card">
+            <i data-lucide="turtle" class="stat-icon" style="color:var(--slow-color);"></i>
+            <span class="stat-label">慢充队列</span>
+            <span class="stat-value" th:text="${slowSize}">0</span>
+            <span class="stat-hint">人等待</span>
+        </div>
+        <div class="stat-card">
+            <i data-lucide="plug" class="stat-icon"></i>
+            <span class="stat-label">可用充电桩</span>
+            <span class="stat-value" th:text="${availableCount}">0</span>
+            <span class="stat-hint">/ <span th:text="${totalCount}">5</span> 桩</span>
+        </div>
+    </div>
+
+    <div class="grid-2">
+        <!-- ── 快充队列 ── -->
+        <div class="card">
+            <h2>
+                <i data-lucide="zap" style="color:var(--fast-color);"></i>
+                快充队列
+                <span class="badge badge-info" th:text="${fastSize}">0</span>
+            </h2>
+            <div th:if="${fastQueue.isEmpty()}" class="empty-state">
+                <i data-lucide="clipboard-list"></i>
+                <p>暂无排队</p>
+            </div>
+            <table th:if="${!fastQueue.isEmpty()}">
+                <thead>
+                    <tr>
+                        <th>位置</th>
+                        <th>请求编号</th>
+                        <th>车辆</th>
+                        <th>车主</th>
+                        <th>入队时间</th>
+                        <th>预计等待</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="e : ${fastQueue}">
+                        <td><span class="text-mono" th:text="${e.queueNumber}">F1</span></td>
+                        <td><span class="text-mono" th:text="${e.requestNumber}">REQ-001</span></td>
+                        <td th:text="${e.vehicle.plateNumber}">京A</td>
+                        <td th:text="${e.submitter.name}">车主</td>
+                        <td th:text="${#temporals.format(e.createdAt, 'HH:mm:ss')}">00:00</td>
+                        <td th:text="${e.estimatedWaitMinutes} + ' min'">5 min</td>
+                        <td>
+                            <form th:action="@{/admin/queue/{id}/cancel(id=${e.id})}" method="post"
+                                  onsubmit="return confirm('确认取消该排队？')" style="display:inline">
+                                <button type="submit" class="btn btn-danger btn-sm">
+                                    <i data-lucide="x-circle" style="width:0.75rem;height:0.75rem;"></i>
+                                    取消
+                                </button>
+                            </form>
+                            <form th:action="@{/admin/queue/reorder}" method="post" style="display:inline;margin-left:4px">
+                                <input type="hidden" name="requestId" th:value="${e.id}">
+                                <input type="number" name="position" value="0" min="0" style="width:40px;padding:2px;">
+                                <button type="submit" class="btn btn-sm" title="移到指定位置（0=最前）">↕</button>
+                            </form>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- ── 慢充队列 ── -->
+        <div class="card">
+            <h2>
+                <i data-lucide="turtle" style="color:var(--slow-color);"></i>
+                慢充队列
+                <span class="badge badge-warning" th:text="${slowSize}">0</span>
+            </h2>
+            <div th:if="${slowQueue.isEmpty()}" class="empty-state">
+                <i data-lucide="clipboard-list"></i>
+                <p>暂无排队</p>
+            </div>
+            <table th:if="${!slowQueue.isEmpty()}">
+                <thead>
+                    <tr>
+                        <th>位置</th>
+                        <th>请求编号</th>
+                        <th>车辆</th>
+                        <th>车主</th>
+                        <th>入队时间</th>
+                        <th>预计等待</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="e : ${slowQueue}">
+                        <td><span class="text-mono" th:text="${e.queueNumber}">T1</span></td>
+                        <td><span class="text-mono" th:text="${e.requestNumber}">REQ-001</span></td>
+                        <td th:text="${e.vehicle.plateNumber}">京A</td>
+                        <td th:text="${e.submitter.name}">车主</td>
+                        <td th:text="${#temporals.format(e.createdAt, 'HH:mm:ss')}">00:00</td>
+                        <td th:text="${e.estimatedWaitMinutes} + ' min'">15 min</td>
+                        <td>
+                            <form th:action="@{/admin/queue/{id}/cancel(id=${e.id})}" method="post"
+                                  onsubmit="return confirm('确认取消该排队？')" style="display:inline">
+                                <button type="submit" class="btn btn-danger btn-sm">
+                                    <i data-lucide="x-circle" style="width:0.75rem;height:0.75rem;"></i>
+                                    取消
+                                </button>
+                            </form>
+                            <form th:action="@{/admin/queue/reorder}" method="post" style="display:inline;margin-left:4px">
+                                <input type="hidden" name="requestId" th:value="${e.id}">
+                                <input type="number" name="position" value="0" min="0" style="width:40px;padding:2px;">
+                                <button type="submit" class="btn btn-sm" title="移到指定位置（0=最前）">↕</button>
+                            </form>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ── 返回按钮 ── -->
+    <a th:href="@{/admin/dashboard}" class="btn">
+        <i data-lucide="arrow-left"></i>
+        返回中控面板
+    </a>
+</div>
+
+<!-- Lucide 图标渲染 -->
+<script>lucide.createIcons();</script>
+<script th:src="@{/js/api.js}"></script>
+<script th:src="@{/js/ws.js}"></script>
+</body>
+</html>

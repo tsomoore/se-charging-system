@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/header :: head('账单管理')"></head>
+<body>
+<div th:replace="fragments/header :: navbar('admin')"></div>
+
+<div class="container">
+    <!-- ── 页面标题 ── -->
+    <div class="page-header">
+        <h1>
+            <i data-lucide="receipt"></i>
+            账单管理
+        </h1>
+    </div>
+
+    <!-- ── 统计 ── -->
+    <div class="stats-row">
+        <div class="stat-card">
+            <i data-lucide="receipt" class="stat-icon"></i>
+            <span class="stat-label">账单总数</span>
+            <span class="stat-value" th:text="${#lists.size(unpaidBills) + #lists.size(paidBills ?: {})}">0</span>
+        </div>
+        <div class="stat-card">
+            <i data-lucide="clock" class="stat-icon" style="color:var(--warning);"></i>
+            <span class="stat-label">未支付</span>
+            <span class="stat-value" th:text="${#lists.size(unpaidBills)}">0</span>
+        </div>
+        <div class="stat-card">
+            <i data-lucide="check-circle" class="stat-icon" style="color:var(--success);"></i>
+            <span class="stat-label">已支付</span>
+            <span class="stat-value" th:text="${#lists.size(paidBills ?: {})}">0</span>
+        </div>
+    </div>
+
+    <!-- ── 未支付账单 ── -->
+    <div class="card">
+        <h2>
+            <i data-lucide="clock" style="color:var(--warning);"></i>
+            未支付账单
+            <span class="badge badge-warning" th:text="${#lists.size(unpaidBills)}">0</span>
+        </h2>
+
+        <div th:if="${unpaidBills.isEmpty()}" class="empty-state">
+            <i data-lucide="check-circle"></i>
+            <p>所有账单已支付</p>
+        </div>
+
+        <table th:if="${!unpaidBills.isEmpty()}">
+            <thead>
+                <tr>
+                    <th>账单编号</th>
+                    <th>会话</th>
+                    <th>车主</th>
+                    <th>车辆</th>
+                    <th>金额</th>
+                    <th>明细</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr th:each="b : ${unpaidBills}">
+                    <td><span class="text-mono" th:text="${b.billNumber}">BIL-001</span></td>
+                    <td><span class="text-mono" th:text="${b.session?.sessionNumber}">SES-001</span></td>
+                    <td th:text="${b.session?.vehicle?.owner?.name}">车主</td>
+                    <td th:text="${b.session?.vehicle?.plateNumber}">京A</td>
+                    <td>
+                        <span class="text-mono"
+                              th:text="${#numbers.formatDecimal(b.totalAmount, 1, 2)} + ' 元'">0.00 元</span>
+                    </td>
+                    <td>
+                        <ul style="margin:0;padding-left:16px;font-size:var(--text-xs);">
+                            <li th:each="item : ${b.items}"
+                                th:text="${item.description} + '：' + ${#numbers.formatDecimal(item.amount, 1, 2)} + ' 元'">充电费</li>
+                        </ul>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- ── 已支付账单（如有） ── -->
+    <div class="card" th:if="${not (paidBills ?: {}).isEmpty()}">
+        <h2>
+            <i data-lucide="check-circle" style="color:var(--success);"></i>
+            已支付账单
+            <span class="badge badge-success" th:text="${#lists.size(paidBills)}">0</span>
+        </h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>账单编号</th>
+                    <th>会话</th>
+                    <th>车主</th>
+                    <th>车辆</th>
+                    <th>金额</th>
+                    <th>明细</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr th:each="b : ${paidBills}">
+                    <td><span class="text-mono" th:text="${b.billNumber}">BIL-001</span></td>
+                    <td><span class="text-mono" th:text="${b.session?.sessionNumber}">SES-001</span></td>
+                    <td th:text="${b.session?.vehicle?.owner?.name}">车主</td>
+                    <td th:text="${b.session?.vehicle?.plateNumber}">京A</td>
+                    <td>
+                        <span class="text-mono"
+                              th:text="${#numbers.formatDecimal(b.totalAmount, 1, 2)} + ' 元'">0.00 元</span>
+                    </td>
+                    <td>
+                        <ul style="margin:0;padding-left:16px;font-size:var(--text-xs);">
+                            <li th:each="item : ${b.items}"
+                                th:text="${item.description} + '：' + ${#numbers.formatDecimal(item.amount, 1, 2)} + ' 元'">充电费</li>
+                        </ul>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- ── 返回按钮 ── -->
+    <a th:href="@{/admin/dashboard}" class="btn">
+        <i data-lucide="arrow-left"></i>
+        返回中控面板
+    </a>
+</div>
+
+<!-- Lucide 图标渲染 -->
+<script>lucide.createIcons();</script>
+</body>
+</html>

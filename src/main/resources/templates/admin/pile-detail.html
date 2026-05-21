@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/header :: head('桩详情')"></head>
+<body>
+<div th:replace="fragments/header :: navbar('admin')"></div>
+
+<div class="container">
+    <!-- ── 面包屑 ── -->
+    <div class="breadcrumb">
+        <a th:href="@{/admin/dashboard}">中控面板</a>
+        <span class="separator">›</span>
+        <span th:text="${pile.pileNumber}">P01</span>
+    </div>
+
+    <!-- ── 页面标题 ── -->
+    <div class="page-header">
+        <h1>
+            <i data-lucide="plug"></i>
+            充电桩详情 —
+            <span th:text="${pile.pileNumber}">P01</span>
+        </h1>
+        <span class="badge"
+              th:classappend="${pile.status.name() == 'AVAILABLE' ? 'badge-success' :
+                               pile.status.name() == 'OCCUPIED'  ? 'badge-info' :
+                               pile.status.name() == 'FAULT'     ? 'badge-danger' : 'badge-warning'}"
+              th:text="${pile.status}">AVAILABLE</span>
+    </div>
+
+    <!-- ── 桩基本信息 ── -->
+    <div class="card">
+        <h2>
+            <i data-lucide="info"></i>
+            基本信息
+        </h2>
+        <dl class="detail-grid">
+            <dt>编号</dt>
+            <dd th:text="${pile.pileNumber}">P01</dd>
+            <dt>类型</dt>
+            <dd>
+                <span th:if="${pile.type.name() == 'FAST'}" style="color:var(--fast-color);">
+                    <i data-lucide="zap" style="width:1rem;height:1rem;"></i>
+                    快充
+                </span>
+                <span th:if="${pile.type.name() == 'SLOW'}" style="color:var(--slow-color);">
+                    <i data-lucide="turtle" style="width:1rem;height:1rem;"></i>
+                    慢充
+                </span>
+            </dd>
+            <dt>状态</dt>
+            <dd>
+                <span class="badge"
+                      th:classappend="${pile.status.name() == 'AVAILABLE' ? 'badge-success' :
+                                       pile.status.name() == 'OCCUPIED'  ? 'badge-info' :
+                                       pile.status.name() == 'FAULT'     ? 'badge-danger' : 'badge-warning'}"
+                      th:text="${pile.status}">AVAILABLE</span>
+            </dd>
+            <dt>位置</dt>
+            <dd th:text="${pile.location ?: '-'}">-</dd>
+        </dl>
+
+        <!-- 📊 累计统计 -->
+        <h3 style="margin-top:var(--space-6);font-size:var(--text-base);font-weight:600;border-bottom:1px solid var(--gray-100);padding-bottom:var(--space-2);">
+            <i data-lucide="bar-chart-3"></i>
+            累计运行数据（系统启动至今）
+        </h3>
+        <dl class="detail-grid">
+            <dt>累计充电次数</dt>
+            <dd><strong th:text="${pile.cumulativeChargeCount}">0</strong> 次</dd>
+            <dt>累计充电时长</dt>
+            <dd><strong th:text="${#numbers.formatDecimal(pile.cumulativeChargeTimeMinutes / 60, 0, 1)}">0.0</strong> 小时</dd>
+            <dt>累计充电电量</dt>
+            <dd><strong th:text="${#numbers.formatDecimal(pile.cumulativeChargePower, 0, 1)}">0.0</strong> kWh</dd>
+        </dl>
+
+        <!-- 启停 + 故障处理操作 -->
+        <div class="btn-group" style="margin-top:var(--space-4);display:flex;gap:var(--space-3);flex-wrap:wrap;align-items:flex-end;">
+            <!-- 启停切换：仅 AVAILABLE / MAINTENANCE -->
+            <form th:if="${pile.status.name() != 'FAULT' and pile.status.name() != 'OCCUPIED'}"
+                  th:action="@{/admin/piles/{id}/toggle(id=${pile.id})}" method="post">
+                <input type="hidden" name="redirectUrl"
+                       th:value="@{/admin/piles/{id}(id=${pile.id})}">
+                <button type="submit" class="btn"
+                        th:classappend="${pile.status.name() == 'MAINTENANCE' ? 'btn-success' : 'btn-warning'}">
+                    <i data-lucide="power"></i>
+                    <span th:text="${pile.status.name() == 'MAINTENANCE' ? '启用充电桩' : '关停充电桩'}">关停充电桩</span>
+                </button>
+            </form>
+            <form th:if="${pile.status.name() != 'FAULT' and pile.status.name() != 'MAINTENANCE'}"
+                  th:action="@{/admin/faults}" method="post" style="display:flex;gap:var(--space-2);align-items:flex-end;">
+                <input type="hidden" name="pileId" th:value="${pile.id}">
+                <input type="hidden" name="redirectUrl"
+                       th:value="@{/admin/piles/{id}(id=${pile.id})}">
+                <input type="text" name="description" placeholder="故障描述" required
+                       style="padding:var(--space-2) var(--space-3);border:1px solid var(--gray-200);border-radius:var(--radius-sm);font-size:var(--text-sm);min-width:240px;">
+                <button type="submit" class="btn btn-danger">
+                    <i data-lucide="alert-triangle"></i>
+                    报告故障
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ── 当前会话（如有） ── -->
+    <div class="card" th:if="${activeSession != null}">
+        <h2>
+            <i data-lucide="battery-charging"></i>
+            当前会话
+        </h2>
+        <dl class="detail-grid">
+            <dt>会话编号</dt>
+            <dd><span class="text-mono" th:text="${activeSession.sessionNumber}">SES-001</span></dd>
+            <dt>车辆</dt>
+            <dd th:text="${activeSession.vehicle?.plateNumber}">京A</dd>
+            <dt>开始时间</dt>
+            <dd th:text="${#temporals.format(activeSession.startTime, 'yyyy-MM-dd HH:mm:ss')}">2026-01-01 00:00:00</dd>
+            <dt>预计结束</dt>
+            <dd th:if="${activeSession.estimatedEndTime}"
+                th:text="${#temporals.format(activeSession.estimatedEndTime, 'yyyy-MM-dd HH:mm:ss')}">2026-01-01 00:00:00</dd>
+            <dt>状态</dt>
+            <dd>
+                <span class="badge badge-success"
+                      th:text="${activeSession.status}">CHARGING</span>
+            </dd>
+        </dl>
+    </div>
+
+    <!-- ── 故障历史 ── -->
+    <div class="card">
+        <h2>
+            <i data-lucide="alert-triangle"></i>
+            故障历史
+            <span class="badge badge-default" th:text="${#lists.size(faults)}">0</span>
+        </h2>
+        <div th:if="${faults.isEmpty()}" class="empty-state">
+            <i data-lucide="shield-check"></i>
+            <p>该桩无故障记录</p>
+        </div>
+        <table th:if="${!faults.isEmpty()}">
+            <thead>
+                <tr>
+                    <th>时间</th>
+                    <th>描述</th>
+                    <th>状态</th>
+                    <th>解决时间</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr th:each="f : ${faults}">
+                    <td th:text="${#temporals.format(f.reportedAt, 'yyyy-MM-dd HH:mm')}">2026-01-01 00:00</td>
+                    <td th:text="${f.description}">-</td>
+                    <td>
+                        <span class="badge"
+                              th:classappend="${f.status.name() == 'PENDING' ? 'badge-warning' :
+                                               f.status.name() == 'CONFIRMED' ? 'badge-danger' :
+                                               f.status.name() == 'REJECTED' ? 'badge-default' :
+                                               'badge-success'}"
+                              th:text="${f.status.name() == 'PENDING' ? '待确认' :
+                                        f.status.name() == 'CONFIRMED' ? '已确认' :
+                                        f.status.name() == 'REJECTED' ? '已驳回' : '已解决'}">待确认</span>
+                    </td>
+                    <td th:text="${f.resolvedAt != null ? #temporals.format(f.resolvedAt, 'yyyy-MM-dd HH:mm') : '-'}">-</td>
+                    <td>
+                        <!-- PENDING：可确认 / 可驳回 -->
+                        <div th:if="${f.status.name() == 'PENDING'}" style="display:flex;gap:4px;flex-wrap:wrap;">
+                            <form th:action="@{/admin/faults/{id}/confirm(id=${f.id})}"
+                                  method="post" style="margin:0;">
+                                <button type="submit" class="btn btn-danger btn-sm">
+                                    确认故障
+                                </button>
+                            </form>
+                            <form th:action="@{/admin/faults/{id}/reject(id=${f.id})}"
+                                  method="post" style="display:flex;gap:4px;align-items:center;margin:0;">
+                                <input type="text" name="reason" placeholder="驳回原因" required
+                                       style="width:100px;padding:2px 4px;border:1px solid var(--gray-200);border-radius:var(--radius-sm);font-size:var(--text-xs);">
+                                <button type="submit" class="btn btn-sm" style="background:var(--gray-200);">
+                                    驳回
+                                </button>
+                            </form>
+                        </div>
+                        <!-- CONFIRMED：可解决 -->
+                        <form th:if="${f.status.name() == 'CONFIRMED'}"
+                              th:action="@{/admin/faults/{id}/resolve(id=${f.id})}"
+                              method="post" style="margin:0;">
+                            <button type="submit" class="btn btn-success btn-sm">
+                                标记已解决
+                            </button>
+                        </form>
+                        <!-- REJECTED / RESOLVED：驳回原因或已解决 -->
+                        <span th:if="${f.status.name() == 'REJECTED'}"
+                              style="color:var(--text-secondary);font-size:var(--text-xs);"
+                              th:text="'已驳回：' + (f.rejectReason != null ? f.rejectReason : '-')">已驳回</span>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- ── 返回按钮 ── -->
+    <a th:href="@{/admin/dashboard}" class="btn">
+        <i data-lucide="arrow-left"></i>
+        返回中控面板
+    </a>
+</div>
+
+<!-- Lucide 图标渲染 -->
+<script>lucide.createIcons();</script>
+</body>
+</html>

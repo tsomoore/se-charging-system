@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/header :: head('账单管理')"></head>
+<body>
+<div th:replace="fragments/header :: navbar('admin')"></div>
+
+<div class="container">
+    <h1>💰 未支付账单</h1>
+
+    <div th:if="${unpaidBills.isEmpty()}"><p>👍 所有账单已支付</p></div>
+
+    <table th:if="${!unpaidBills.isEmpty()}">
+        <thead><tr><th>账单编号</th><th>会话</th><th>车主</th><th>车辆</th><th>金额</th><th>明细</th></tr></thead>
+        <tbody>
+            <tr th:each="b : ${unpaidBills}">
+                <td th:text="${b.billNumber}">BIL-001</td>
+                <td th:text="${b.session.sessionNumber}">SES-001</td>
+                <td th:text="${b.session.vehicle.owner.name}">车主</td>
+                <td th:text="${b.session.vehicle.plateNumber}">京A</td>
+                <td th:text="${#numbers.formatDecimal(b.totalAmount, 1, 2)} + ' 元'">0.00 元</td>
+                <td>
+                    <ul style="margin:0;padding-left:16px">
+                        <li th:each="item : ${b.items}"
+                            th:text="${item.description} + '：' + ${#numbers.formatDecimal(item.amount, 1, 2)} + ' 元'">充电费</li>
+                    </ul>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+
+    <a th:href="@{/admin/dashboard}" class="btn">← 返回中控面板</a>
+</div>
+</body>
+</html>

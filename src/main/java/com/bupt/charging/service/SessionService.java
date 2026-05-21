@@ -1,0 +1,317 @@
+package com.bupt.charging.service;
+
+import com.bupt.charging.config.WebSocketPushService;
+import com.bupt.charging.entity.*;
+import com.bupt.charging.repository.ChargingSessionRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * 充电会话服务 — UC_05 到场开始充电、UC_07 结束充电
+ * 管理会话生命周期：创建 → 充电中 → 结束
+ */
+@Slf4j
+@Service
+@Transactional
+public class SessionService {
+
+    private final ChargingSessionRepository sessionRepository;
+    private final PileService pileService;
+    private final BillingService billingService;
+    private final ChargingDetailService detailService;
+    private final SchedulingService schedulingService;
+    private final WebSocketPushService pushService;
+    private final OvertimeService overtimeService;
+    private final ConfigService configService;
+
+    public SessionService(ChargingSessionRepository sessionRepository,
+                          PileService pileService,
+                          BillingService billingService,
+                          ChargingDetailService detailService,
+                          @org.springframework.context.annotation.Lazy SchedulingService schedulingService,
+                          WebSocketPushService pushService,
+                          OvertimeService overtimeService,
+                          ConfigService configService) {
+        this.sessionRepository = sessionRepository;
+        this.pileService = pileService;
+        this.billingService = billingService;
+        this.detailService = detailService;
+        this.schedulingService = schedulingService;
+        this.pushService = pushService;
+        this.overtimeService = overtimeService;
+        this.configService = configService;
+    }
+
+    @Value("${charging.fast-charge-rate:1.0}")
+    private double fastChargeRate;
+
+    @Value("${charging.slow-charge-rate:0.33}")
+    private double slowChargeRate;
+
+    /** 开始充电：创建会话 */
+    public ChargingSession startSession(ChargingRequest request, ChargingPile pile) {
+        ChargingSession session = new ChargingSession();
+        session.setSessionNumber(generateSessionNumber());
+        session.setPile(pile);
+        session.setRequest(request);
+        session.setVehicle(request.getVehicle());
+        session.setStartTime(LocalDateTime.now());
+
+        // 估算结束时间：假设满电需充约 60 kWh
+        // 快充倍率 1.0（约 60 min），慢充倍率 0.33（约 180 min）
+        double rate = pile.getType() == PileType.FAST ? fastChargeRate : slowChargeRate;
+        int estimatedMinutes = (int) (60.0 / rate);
+        session.setEstimatedEndTime(LocalDateTime.now().plusMinutes(estimatedMinutes));
+
+        session.setStatus(SessionStatus.CHARGING);
+
+        ChargingSession saved = sessionRepository.save(session);
+        request.setStatus(RequestStatus.IN_PROGRESS);
+        // WebSocket 推送（不阻塞主业务事务）
+        try {
+            pushService.pushSessions(saved);
+            pushService.pushAllPiles(pileService.listAll());
+        } catch (Exception e) {
+            log.error("WebSocket 推送失败（新建会话 {}）：{}", saved.getSessionNumber(), e.getMessage(), e);
+        }
+        log.info("会话 {} 开始：桩 {}，车辆 {}",
+                saved.getSessionNumber(), pile.getPileNumber(),
+                request.getVehicle().getPlateNumber());
+        return saved;
+    }
+
+    /**
+     * UC_05 车主到场签到 → 正式开始充电
+     * 由 OwnerController.arrive() 调用
+     */
+    public ChargingSession arriveAndStartSession(ChargingRequest request) {
+        ChargingPile pile = request.getAssignedPile();
+        if (pile == null) {
+            throw new IllegalStateException("请求尚未分配充电桩");
+        }
+        if (request.getStatus() != RequestStatus.IN_PROGRESS) {
+            throw new IllegalStateException("请求状态异常：" + request.getStatus());
+        }
+
+        ChargingSession session = new ChargingSession();
+        session.setSessionNumber(generateSessionNumber());
+        session.setPile(pile);
+        session.setRequest(request);
+        session.setVehicle(request.getVehicle());
+        session.setStartTime(LocalDateTime.now());
+
+        // 估算结束时间
+        double rate = pile.getType() == PileType.FAST ? fastChargeRate : slowChargeRate;
+        int estimatedMinutes = (int) (60.0 / rate);
+        session.setEstimatedEndTime(LocalDateTime.now().plusMinutes(estimatedMinutes));
+
+        session.setStatus(SessionStatus.CHARGING);
+
+        ChargingSession saved = sessionRepository.save(session);
+        // request 状态保持 IN_PROGRESS，关联 session
+        try {
+            pushService.pushSessions(saved);
+            pushService.pushAllPiles(pileService.listAll());
+        } catch (Exception e) {
+            log.error("WebSocket 推送失败（签到会话 {}）：{}", saved.getSessionNumber(), e.getMessage(), e);
+        }
+        log.info("车主到场签到 → 会话 {} 开始：桩 {}，车辆 {}",
+                saved.getSessionNumber(), pile.getPileNumber(),
+                request.getVehicle().getPlateNumber());
+        return saved;
+    }
+
+    /** 正常结束充电 */
+    public ChargingSession endSession(Long sessionId, String reason) {
+        ChargingSession session = sessionRepository.findById(sessionId)
+                .orElseThrow(() -> new IllegalArgumentException("会话不存在"));
+
+        if (session.getStatus() != SessionStatus.CHARGING) {
+            throw new IllegalStateException("会话非充电中状态，无法结束");
+        }
+
+        session.setEndTime(LocalDateTime.now());
+        session.setStatus(SessionStatus.COMPLETED);
+
+        // 记录结束原因
+        if (reason != null) {
+            session.setReason(reason);
+        }
+
+        // 计算充电时长
+        long minutes = java.time.Duration.between(session.getStartTime(), session.getEndTime()).toMinutes();
+        session.setActualDurationMinutes((int) minutes);
+
+        // 估算消耗电量（简化：按时间和倍率反推）
+        double rate = session.getPile().getType() == PileType.FAST ? fastChargeRate : slowChargeRate;
+        session.setEnergyConsumed(Math.round(minutes * rate * 100.0) / 100.0);
+
+        sessionRepository.save(session);
+
+        // 更新充电桩累计统计
+        pileService.addCumulativeStats(session.getPile().getId(), session.getEnergyConsumed(), minutes);
+
+        // 更新请求状态：会话已结束，请求也随之完成
+        session.getRequest().setStatus(RequestStatus.COMPLETED);
+
+        // 释放充电桩
+        pileService.markAvailable(session.getPile().getId());
+
+        // 生成账单
+        Bill bill = billingService.generateBill(session);
+
+        // 生成详单（正常结束）
+        detailService.generateDetail(session, bill, ChargingDetail.DetailEndType.NORMAL);
+
+        // 触发超时停车监控（UC_10）
+        int buffer = configService.get().getFreeLeaveBufferMinutes();
+        overtimeService.recordExpectedLeave(session, buffer);
+
+        // 触发调度：检查队列中是否有等待者
+        schedulingService.triggerNextAssignment(session.getPile());
+
+        // WebSocket 推送（不阻塞主业务事务）
+        try {
+            pushService.pushPileStatus(pileService.findById(session.getPile().getId()).orElse(null));
+            pushService.pushAllPiles(pileService.listAll());
+            pushService.pushSessions(session);
+            pushService.pushBills(bill);
+        } catch (Exception e) {
+            log.error("WebSocket 推送失败（结束会话 {}）：{}", session.getSessionNumber(), e.getMessage(), e);
+        }
+
+        log.info("会话 {} 结束：充电 {} 分钟，耗电 {} kWh",
+                session.getSessionNumber(), minutes, session.getEnergyConsumed());
+        return session;
+    }
+
+    /** 异常中断（故障导致） */
+    public ChargingSession interruptSession(Long sessionId, String reason) {
+        ChargingSession session = sessionRepository.findById(sessionId)
+                .orElseThrow(() -> new IllegalArgumentException("会话不存在"));
+
+        if (session.getStatus() != SessionStatus.CHARGING) {
+            throw new IllegalStateException("会话非充电中状态");
+        }
+
+        session.setEndTime(LocalDateTime.now());
+        session.setStatus(SessionStatus.FAULT_INTERRUPTED);
+
+        long minutes = java.time.Duration.between(session.getStartTime(), session.getEndTime()).toMinutes();
+        session.setActualDurationMinutes((int) minutes);
+
+        double rate = session.getPile().getType() == PileType.FAST ? fastChargeRate : slowChargeRate;
+        session.setEnergyConsumed(Math.round(minutes * rate * 100.0) / 100.0);
+
+        sessionRepository.save(session);
+
+        // 更新充电桩累计统计
+        pileService.addCumulativeStats(session.getPile().getId(), session.getEnergyConsumed(), minutes);
+
+        // 故障中断：请求标记为完成（已按实充电量计费），桩已由 FaultService 标为 FAULT
+        session.getRequest().setStatus(RequestStatus.COMPLETED);
+
+        // 生成账单（按实际充电量计费）
+        Bill bill = billingService.generateBill(session);
+
+        // 生成详单（故障终止）
+        detailService.generateDetail(session, bill, ChargingDetail.DetailEndType.FAULT);
+
+        // WebSocket 推送（不阻塞主业务事务）
+        try {
+            pushService.pushPileStatus(pileService.findById(session.getPile().getId()).orElse(null));
+            pushService.pushAllPiles(pileService.listAll());
+            pushService.pushSessions(session);
+            pushService.pushBills(bill);
+        } catch (Exception e) {
+            log.error("WebSocket 推送失败（故障中断会话 {}）：{}", session.getSessionNumber(), e.getMessage(), e);
+        }
+
+        log.warn("会话 {} 因故障中断：{}", session.getSessionNumber(), reason);
+        return session;
+    }
+
+    /** 用户提前终止 */
+    public ChargingSession terminateSession(Long sessionId) {
+        ChargingSession session = sessionRepository.findById(sessionId)
+                .orElseThrow(() -> new IllegalArgumentException("会话不存在"));
+
+        if (session.getStatus() != SessionStatus.CHARGING) {
+            throw new IllegalStateException("会话非充电中状态");
+        }
+
+        session.setEndTime(LocalDateTime.now());
+        session.setStatus(SessionStatus.TERMINATED);
+
+        long minutes = java.time.Duration.between(session.getStartTime(), session.getEndTime()).toMinutes();
+        session.setActualDurationMinutes((int) minutes);
+
+        double rate = session.getPile().getType() == PileType.FAST ? fastChargeRate : slowChargeRate;
+        session.setEnergyConsumed(Math.round(minutes * rate * 100.0) / 100.0);
+
+        sessionRepository.save(session);
+
+        // 更新充电桩累计统计
+        pileService.addCumulativeStats(session.getPile().getId(), session.getEnergyConsumed(), minutes);
+
+        // 请求状态更新
+        session.getRequest().setStatus(RequestStatus.COMPLETED);
+
+        pileService.markAvailable(session.getPile().getId());
+        Bill bill = billingService.generateBill(session);
+        detailService.generateDetail(session, bill, ChargingDetail.DetailEndType.USER_END);
+        schedulingService.triggerNextAssignment(session.getPile());
+
+        // WebSocket 推送（不阻塞主业务事务）
+        try {
+            pushService.pushPileStatus(pileService.findById(session.getPile().getId()).orElse(null));
+            pushService.pushAllPiles(pileService.listAll());
+            pushService.pushSessions(session);
+            pushService.pushBills(bill);
+        } catch (Exception e) {
+            log.error("WebSocket 推送失败（提前终止会话 {}）：{}", session.getSessionNumber(), e.getMessage(), e);
+        }
+
+        log.info("会话 {} 被用户提前终止", session.getSessionNumber());
+        return session;
+    }
+
+    public Optional<ChargingSession> findById(Long id) {
+        return sessionRepository.findById(id);
+    }
+
+    public Optional<ChargingSession> findActiveByPile(Long pileId) {
+        return sessionRepository.findByPileIdAndStatus(pileId, SessionStatus.CHARGING);
+    }
+
+    public List<ChargingSession> findByOwner(Long ownerId) {
+        return sessionRepository.findByVehicle_Owner_Id(ownerId);
+    }
+
+    /** 只查某车主 CHARGING 状态的活跃会话（仪表盘「进行中会话」统计用） */
+    public List<ChargingSession> findActiveByOwner(Long ownerId) {
+        return sessionRepository.findByVehicle_Owner_IdAndStatus(ownerId, SessionStatus.CHARGING);
+    }
+
+    public List<ChargingSession> findAllCharging() {
+        return sessionRepository.findByStatus(SessionStatus.CHARGING);
+    }
+
+    public List<ChargingSession> findOverdueCharging(LocalDateTime now) {
+        return sessionRepository.findOverdueCharging(now);
+    }
+
+    private String generateSessionNumber() {
+        String date = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
+        long count = sessionRepository.count() + 1;
+        return String.format("SES-%s-%04d", date, count);
+    }
+}

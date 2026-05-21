@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登录 — BUPT 充电站</title>
+
+    <!-- 样式 -->
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/v2.css}">
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="login-page">
+<div class="login-container">
+    <!-- Brand -->
+    <h1>
+        <i data-lucide="plug-zap"></i>
+        BUPT 充电站
+    </h1>
+    <h2>用户登录</h2>
+
+    <!-- 错误提示 -->
+    <div th:if="${param.error}" class="alert alert-error">
+        <i data-lucide="alert-triangle"></i>
+        用户名或密码错误
+    </div>
+
+    <!-- 退出提示 -->
+    <div th:if="${param.logout}" class="alert alert-info">
+        <i data-lucide="check-circle"></i>
+        您已退出登录
+    </div>
+
+    <!-- 登录表单 -->
+    <form th:action="@{/login}" method="post">
+        <div class="form-group">
+            <label for="username">
+                <i data-lucide="user" style="width:0.875rem;height:0.875rem;"></i>
+                用户名
+            </label>
+            <input type="text" id="username" name="username" required autofocus
+                   placeholder="输入用户名">
+        </div>
+
+        <div class="form-group">
+            <label for="password">
+                <i data-lucide="lock" style="width:0.875rem;height:0.875rem;"></i>
+                密码
+            </label>
+            <input type="password" id="password" name="password" required
+                   placeholder="输入密码">
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block">
+            <i data-lucide="log-in"></i>
+            登 录
+        </button>
+    </form>
+
+    <p class="hint">演示账号：owner / admin（密码同用户名）</p>
+    <p class="hint">
+        没有账号？
+        <a th:href="@{/register}">注册</a>
+    </p>
+</div>
+
+<!-- 图标渲染 -->
+<script>lucide.createIcons();</script>
+</body>
+</html>

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/header :: head('报告故障')"></head>
+<body>
+<div th:replace="fragments/header :: navbar('owner')"></div>
+
+<div class="container">
+    <!-- ── 面包屑 ── -->
+    <div class="breadcrumb">
+        <a th:href="@{/owner/dashboard}">车主中心</a>
+        <span class="separator">›</span>
+        <span>报告故障</span>
+    </div>
+
+    <!-- ── 页面标题 ── -->
+    <div class="page-header">
+        <h1>
+            <i data-lucide="alert-triangle"></i>
+            报告充电桩故障
+        </h1>
+    </div>
+
+    <!-- ── 消息提示 ── -->
+    <div th:if="${error}" class="alert alert-error">
+        <i data-lucide="alert-triangle"></i>
+        <span th:text="${error}"></span>
+    </div>
+
+    <div class="card" style="max-width:600px;">
+        <h2>
+            <i data-lucide="file-plus"></i>
+            故障信息
+        </h2>
+        <p style="color:var(--text-secondary);font-size:var(--text-sm);margin-bottom:var(--space-4);">
+            请选择发生故障的充电桩并描述问题，我们会及时处理。
+        </p>
+
+        <form th:action="@{/owner/faults/report}" method="post">
+            <div class="form-group">
+                <label for="pileId">
+                    <i data-lucide="plug" style="width:0.875rem;height:0.875rem;"></i>
+                    选择充电桩
+                </label>
+                <select id="pileId" name="pileId" required>
+                    <option value="">-- 请选择 --</option>
+                    <option th:each="p : ${piles}"
+                            th:value="${p.id}"
+                            th:selected="${pileId != null && pileId.equals(p.id)}"
+                            th:text="${p.pileNumber} + ' — ' + (${p.type.name() == 'FAST' ? '快充' : '慢充'}) + '（' + ${p.status} + '）'"></option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="description">
+                    <i data-lucide="file-text" style="width:0.875rem;height:0.875rem;"></i>
+                    故障描述
+                </label>
+                <textarea id="description" name="description" rows="4"
+                          placeholder="请描述您遇到的故障情况，例如：充电枪无法拔出、屏幕无显示等"
+                          required
+                          style="width:100%;padding:var(--space-2) var(--space-3);border:1px solid var(--gray-200);border-radius:var(--radius-sm);font-size:var(--text-sm);resize:vertical;"></textarea>
+            </div>
+
+            <div class="btn-group" style="margin-top:var(--space-4);gap:var(--space-3);">
+                <button type="submit" class="btn btn-danger">
+                    <i data-lucide="send"></i>
+                    提交报告
+                </button>
+                <a th:href="@{/owner/dashboard}" class="btn">
+                    <i data-lucide="arrow-left"></i>
+                    返回
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>lucide.createIcons();</script>
+</body>
+</html>

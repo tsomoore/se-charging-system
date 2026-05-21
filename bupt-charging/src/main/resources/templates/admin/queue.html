@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/header :: head('排队管理')"></head>
+<body>
+<div th:replace="fragments/header :: navbar('admin')"></div>
+
+<div class="container">
+    <h1>📊 排队管理</h1>
+
+    <div class="grid-2">
+        <div class="card">
+            <h2>⚡ 快充队列（<span th:text="${fastSize}">0</span> 人等待）</h2>
+            <div th:if="${fastQueue.isEmpty()}"><p>暂无排队</p></div>
+            <table th:if="${!fastQueue.isEmpty()}">
+                <thead><tr><th>位置</th><th>请求编号</th><th>车辆</th><th>车主</th><th>入队时间</th><th>预计等待</th></tr></thead>
+                <tbody>
+                    <tr th:each="e : ${fastQueue}">
+                        <td th:text="${e.position}">1</td>
+                        <td th:text="${e.request.requestNumber}">REQ-001</td>
+                        <td th:text="${e.request.vehicle.plateNumber}">京A</td>
+                        <td th:text="${e.request.submitter.name}">车主</td>
+                        <td th:text="${#temporals.format(e.joinedAt, 'HH:mm:ss')}">00:00</td>
+                        <td th:text="${e.estimatedWaitMinutes} + ' min'">5 min</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="card">
+            <h2>🐢 慢充队列（<span th:text="${slowSize}">0</span> 人等待）</h2>
+            <div th:if="${slowQueue.isEmpty()}"><p>暂无排队</p></div>
+            <table th:if="${!slowQueue.isEmpty()}">
+                <thead><tr><th>位置</th><th>请求编号</th><th>车辆</th><th>车主</th><th>入队时间</th><th>预计等待</th></tr></thead>
+                <tbody>
+                    <tr th:each="e : ${slowQueue}">
+                        <td th:text="${e.position}">1</td>
+                        <td th:text="${e.request.requestNumber}">REQ-001</td>
+                        <td th:text="${e.request.vehicle.plateNumber}">京A</td>
+                        <td th:text="${e.request.submitter.name}">车主</td>
+                        <td th:text="${#temporals.format(e.joinedAt, 'HH:mm:ss')}">00:00</td>
+                        <td th:text="${e.estimatedWaitMinutes} + ' min'">15 min</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <a th:href="@{/admin/dashboard}" class="btn">← 返回中控面板</a>
+</div>
+<script th:src="@{/js/ws.js}"></script>
+<script th:src="@{/js/api.js}"></script>
+</body>
+</html>

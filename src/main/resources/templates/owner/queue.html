@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/header :: head('排队状态')"></head>
+<body>
+<div th:replace="fragments/header :: navbar('owner')"></div>
+
+<div class="container">
+    <!-- ── 页面标题 ── -->
+    <div class="page-header">
+        <h1>
+            <i data-lucide="list-ordered"></i>
+            排队状态
+        </h1>
+    </div>
+
+    <!-- ── 统计摘要 ── -->
+    <div class="stats-row">
+        <div class="stat-card">
+            <i data-lucide="zap" class="stat-icon" style="color:var(--fast-color);"></i>
+            <span class="stat-label">快充队列</span>
+            <span class="stat-value" th:text="${#lists.size(fastQueue)}">0</span>
+            <span class="stat-hint">人在等待</span>
+        </div>
+        <div class="stat-card">
+            <i data-lucide="turtle" class="stat-icon" style="color:var(--slow-color);"></i>
+            <span class="stat-label">慢充队列</span>
+            <span class="stat-value" th:text="${#lists.size(slowQueue)}">0</span>
+            <span class="stat-hint">人在等待</span>
+        </div>
+        <div class="stat-card">
+            <i data-lucide="clock" class="stat-icon"></i>
+            <span class="stat-label">我的排队位置</span>
+            <span class="stat-value" th:text="${myPosition ?: '-'}">-</span>
+            <span class="stat-hint" th:if="${myQueueType}">
+                <span th:text="${myQueueType == 'FAST' ? '快充队列' : '慢充队列'}">快充队列</span>
+            </span>
+        </div>
+    </div>
+
+    <div class="grid-2">
+        <!-- ── 快充队列 ── -->
+        <div class="card">
+            <h2>
+                <i data-lucide="zap" style="color:var(--fast-color);"></i>
+                快充队列
+                <span class="badge badge-info" th:text="${#lists.size(fastQueue)}">0</span>
+            </h2>
+            <div th:if="${fastQueue.isEmpty()}" class="empty-state">
+                <i data-lucide="clipboard-list"></i>
+                <p>当前无等待，提交请求即可立即充电！</p>
+            </div>
+            <table th:if="${!fastQueue.isEmpty()}">
+                <thead>
+                    <tr>
+                        <th>位置</th>
+                        <th>请求编号</th>
+                        <th>车辆</th>
+                        <th>预计等待</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="entry : ${fastQueue}">
+                        <td>
+                            <span class="text-mono" th:text="${entry.queueNumber}">F1</span>
+                            <span th:if="${entry.submitter.name == user.name}"
+                                  class="badge badge-success" style="margin-left:4px;">我</span>
+                        </td>
+                        <td><span class="text-mono" th:text="${entry.requestNumber}">REQ-001</span></td>
+                        <td th:text="${entry.vehicle.plateNumber}">京A</td>
+                        <td th:text="${entry.estimatedWaitMinutes} + ' 分钟'">5 分钟</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- ── 慢充队列 ── -->
+        <div class="card">
+            <h2>
+                <i data-lucide="turtle" style="color:var(--slow-color);"></i>
+                慢充队列
+                <span class="badge badge-warning" th:text="${#lists.size(slowQueue)}">0</span>
+            </h2>
+            <div th:if="${slowQueue.isEmpty()}" class="empty-state">
+                <i data-lucide="clipboard-list"></i>
+                <p>当前无等待，提交请求即可立即充电！</p>
+            </div>
+            <table th:if="${!slowQueue.isEmpty()}">
+                <thead>
+                    <tr>
+                        <th>位置</th>
+                        <th>请求编号</th>
+                        <th>车辆</th>
+                        <th>预计等待</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="entry : ${slowQueue}">
+                        <td>
+                            <span class="text-mono" th:text="${entry.queueNumber}">T1</span>
+                            <span th:if="${entry.submitter.name == user.name}"
+                                  class="badge badge-success" style="margin-left:4px;">我</span>
+                        </td>
+                        <td><span class="text-mono" th:text="${entry.requestNumber}">REQ-001</span></td>
+                        <td th:text="${entry.vehicle.plateNumber}">京A</td>
+                        <td th:text="${entry.estimatedWaitMinutes} + ' 分钟'">15 分钟</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ── 返回按钮 ── -->
+    <a th:href="@{/owner/dashboard}" class="btn">
+        <i data-lucide="arrow-left"></i>
+        返回车主中心
+    </a>
+</div>
+
+<!-- Lucide 图标渲染 -->
+<script>lucide.createIcons();</script>
+<script th:src="@{/js/api.js}"></script>
+<script th:src="@{/js/ws.js}"></script>
+</body>
+</html>

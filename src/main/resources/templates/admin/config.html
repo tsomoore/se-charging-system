@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-CN">
+<head th:replace="fragments/header :: head(title='系统配置')"></head>
+<body>
+<div th:replace="fragments/header :: navbar(active='config')"></div>
+
+<main class="container">
+    <div th:if="${success}" class="alert alert-success" th:text="${success}"></div>
+    <div th:if="${error}" class="alert alert-error" th:text="${error}"></div>
+
+    <div class="card">
+        <h2><i data-lucide="settings"></i> 充电站系统配置</h2>
+
+        <form th:action="@{/admin/config}" method="post">
+
+            <!-- ── 充电桩数量 ── -->
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>快充桩数量</label>
+                    <input type="number" name="fastPileCount" th:value="${config.fastPileCount}" min="0" max="20" required>
+                </div>
+                <div class="form-group">
+                    <label>慢充桩数量</label>
+                    <input type="number" name="slowPileCount" th:value="${config.slowPileCount}" min="0" max="20" required>
+                </div>
+            </div>
+
+            <!-- ── 排队参数 ── -->
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>共享等候区容量</label>
+                    <input type="number" name="sharedWaitingCapacity" th:value="${config.sharedWaitingCapacity}" min="1" max="200" required>
+                </div>
+                <div class="form-group">
+                    <label>每桩最大排队数</label>
+                    <input type="number" name="maxQueuePerPile" th:value="${config.maxQueuePerPile}" min="1" max="20" required>
+                </div>
+                <div class="form-group">
+                    <label>最大可用桩槽数</label>
+                    <input type="number" name="maxAvailableSlots" th:value="${config.maxAvailableSlots}" min="1" max="10" required>
+                </div>
+            </div>
+
+            <!-- ── 时限参数 ── -->
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>到场时限（分钟）</label>
+                    <input type="number" name="arrivalDeadlineMinutes" th:value="${config.arrivalDeadlineMinutes}" min="5" max="120" required>
+                </div>
+                <div class="form-group">
+                    <label>免费驶离缓冲（分钟）</label>
+                    <input type="number" name="freeLeaveBufferMinutes" th:value="${config.freeLeaveBufferMinutes}" min="0" max="60" required>
+                </div>
+                <div class="form-group">
+                    <label>最长充电时间（分钟）<small class="text-muted"> 超时自动结束</small></label>
+                    <input type="number" name="maxChargingMinutes" th:value="${config.maxChargingMinutes}" min="10" max="480" required>
+                </div>
+            </div>
+
+            <!-- ── 计费与开关 ── -->
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>超时停车费率（元/分钟）</label>
+                    <input type="number" name="overtimeFeePerMinute" th:value="${config.overtimeFeePerMinute}" min="0" step="0.1" required>
+                </div>
+                <div class="form-group">
+                    <label class="checkbox-label">
+                        <input type="checkbox" name="faultFreeCharging" th:checked="${config.faultFreeCharging}" value="true">
+                        故障期间免费充电
+                    </label>
+                </div>
+                <div class="form-group">
+                    <label class="checkbox-label">
+                        <input type="checkbox" name="batchSchedulingEnabled" th:checked="${config.batchSchedulingEnabled}" value="true">
+                        §8a 扩展调度：多空位批量分配（实验性）
+                    </label>
+                </div>
+                <div class="form-group">
+                    <label class="checkbox-label">
+                        <input type="checkbox" name="fullBatchEnabled" th:checked="${config.fullBatchEnabled}" value="true">
+                        §8b 全量批量调度：满容量时触发（不区分快慢/顺序）
+                    </label>
+                </div>
+                <div class="form-group">
+                    <label>
+                        触发阈值（等候车辆数）
+                        <input type="number" name="fullBatchCapacity" th:value="${config.fullBatchCapacity}" min="5" max="100" required>
+                    </label>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary">
+                <i data-lucide="save"></i> 保存配置
+            </button>
+        </form>
+    </div>
+</main>
+
+<div th:replace="fragments/footer :: footer"></div>
+</body>
+</html>

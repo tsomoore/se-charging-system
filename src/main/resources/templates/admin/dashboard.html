@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/header :: head('中控面板')"></head>
+<body>
+<div th:replace="fragments/header :: navbar('admin')"></div>
+
+<div class="container">
+    <!-- ── 页面标题 ── -->
+    <div class="page-header">
+        <h1>
+            <i data-lucide="monitor"></i>
+            中控管理面板
+        </h1>
+        <span class="hint">
+            管理员：<strong th:text="${user.name}"></strong>
+        </span>
+        <!-- ⚡ 充电站全局启停 -->
+        <form th:action="@{/admin/station/toggle}" method="post"
+              style="display:inline-block;margin-left:12px;">
+            <button type="submit" class="btn"
+                    th:classappend="${stationEnabled} ? 'btn-success' : 'btn-danger'"
+                    style="padding:4px 12px;font-size:13px;">
+                <i data-lucide="power" style="width:14px;height:14px;"></i>
+                <span th:text="${stationEnabled} ? '🟢 充电站运行中' : '🔴 充电站已暂停'">运行中</span>
+            </button>
+        </form>
+    </div>
+
+    <!-- ── 消息提示 ── -->
+    <div th:if="${success}" class="alert alert-success">
+        <i data-lucide="check-circle"></i>
+        <span th:text="${success}"></span>
+    </div>
+    <div th:if="${error}" class="alert alert-error">
+        <i data-lucide="alert-triangle"></i>
+        <span th:text="${error}"></span>
+    </div>
+
+    <!-- ── 统计卡片行 ── -->
+    <div class="stats-row">
+        <div class="stat-card">
+            <i data-lucide="plug" class="stat-icon"></i>
+            <span class="stat-label">快充可用</span>
+            <span class="stat-value" th:text="${fastAvailable}">0</span>
+            <span class="stat-hint">/ <span th:text="${fastTotal}">2</span> 桩</span>
+        </div>
+        <div class="stat-card">
+            <i data-lucide="plug" class="stat-icon"></i>
+            <span class="stat-label">慢充可用</span>
+            <span class="stat-value" th:text="${slowAvailable}">0</span>
+            <span class="stat-hint">/ <span th:text="${slowTotal}">3</span> 桩</span>
+        </div>
+        <div class="stat-card">
+            <i data-lucide="list-ordered" class="stat-icon"></i>
+            <span class="stat-label">排队总数</span>
+            <span class="stat-value" th:text="${#lists.size(fastQueue) + #lists.size(slowQueue)}">0</span>
+            <span class="stat-hint">快 <span th:text="${#lists.size(fastQueue)}">0</span> / 慢 <span th:text="${#lists.size(slowQueue)}">0</span></span>
+        </div>
+        <div class="stat-card">
+            <i data-lucide="zap" class="stat-icon"></i>
+            <span class="stat-label">活跃会话</span>
+            <span class="stat-value" th:text="${#lists.size(sessions)}">0</span>
+        </div>
+        <div class="stat-card">
+            <i data-lucide="timer-off" class="stat-icon"></i>
+            <span class="stat-label">超时停车</span>
+            <span class="stat-value" th:text="${#lists.size(unpaidOvertime)}" style="color:var(--red-500)">0</span>
+        </div>
+    </div>
+
+    <!-- ── 充电桩状态总览 ── -->
+    <div class="card">
+        <h2>
+            <i data-lucide="plug"></i>
+            充电桩状态
+        </h2>
+        <div class="pile-grid">
+            <div th:each="pile : ${piles}" class="pile-card"
+                 th:classappend="${pile.status.name() == 'AVAILABLE' ? 'pile-available' :
+                                  pile.status.name() == 'OCCUPIED'  ? 'pile-occupied' :
+                                  pile.status.name() == 'FAULT'     ? 'pile-fault' : 'pile-maintenance'}">
+                <div class="pile-number" th:text="${pile.pileNumber}">P01</div>
+
+                <div class="pile-type"
+                     th:classappend="${pile.type.name() == 'FAST' ? 'fast' : 'slow'}"
+                     th:text="${pile.type.name() == 'FAST' ? '快充' : '慢充'}">快充</div>
+
+                <div class="pile-status">
+                    <i data-lucide="circle" style="width:0.625rem;height:0.625rem;fill:currentColor;"></i>
+                    <span th:text="${pile.status}">AVAILABLE</span>
+                </div>
+
+                <div class="pile-stats" style="font-size:11px;color:var(--gray-500);margin:2px 0;">
+                    <span>充电 <strong th:text="${pile.cumulativeChargeCount}">0</strong> 次</span>
+                    <span style="margin:0 4px;">|</span>
+                    <span th:text="${#numbers.formatDecimal(pile.cumulativeChargeTimeMinutes / 60, 0, 1)} + 'h'">0.0h</span>
+                    <span style="margin:0 4px;">|</span>
+                    <span th:text="${#numbers.formatDecimal(pile.cumulativeChargePower, 0, 1)} + ' kWh'">0.0 kWh</span>
+                </div>
+
+                <a th:href="@{/admin/piles/{id}(id=${pile.id})}" class="btn btn-sm">
+                    <i data-lucide="eye"></i>
+                    详情
+                </a>
+
+                <!-- 启停切换按钮：仅 AVAILABLE / MAINTENANCE 显示 -->
+                <form th:if="${pile.status.name() != 'FAULT' and pile.status.name() != 'OCCUPIED'}"
+                      th:action="@{/admin/piles/{id}/toggle(id=${pile.id})}" method="post"
+                      style="margin-top:4px;width:100%;display:flex;justify-content:center;">
+                    <button type="submit" class="btn btn-sm"
+                            th:classappend="${pile.status.name() == 'MAINTENANCE' ? '' : 'btn-outline'}">
+                        <i data-lucide="power" style="width:0.75rem;height:0.75rem;"></i>
+                        <span th:text="${pile.status.name() == 'MAINTENANCE' ? '启用' : '停用'}">停用</span>
+                    </button>
+                </form>
+
+                <!-- 非故障桩可报故障 -->
+                <form th:if="${pile.status.name() != 'FAULT' and pile.status.name() != 'MAINTENANCE'}"
+                      th:action="@{/admin/faults}" method="post"
+                      style="margin-top:8px;width:100%;display:flex;flex-direction:column;gap:4px;align-items:center;">
+                    <input type="hidden" name="pileId" th:value="${pile.id}">
+                    <input type="text" name="description" placeholder="故障描述" required
+                           style="width:100%;padding:4px 6px;border:1px solid var(--gray-200);border-radius:var(--radius-sm);font-size:var(--text-xs);">
+                    <button type="submit" class="btn btn-danger btn-sm">
+                        <i data-lucide="alert-triangle" style="width:0.75rem;height:0.75rem;"></i>
+                        报告故障
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── 双列：快充队列 + 慢充队列 ── -->
+    <div class="grid-2">
+        <!-- 快充队列 -->
+        <div class="card">
+            <h2>
+                <i data-lucide="zap"></i>
+                快充队列
+                <span class="badge badge-info" th:text="${#lists.size(fastQueue)}">0</span>
+            </h2>
+            <div th:if="${fastQueue.isEmpty()}" class="empty-state">
+                <i data-lucide="clipboard-list"></i>
+                <p>暂无排队</p>
+            </div>
+            <table th:if="${!fastQueue.isEmpty()}">
+                <thead>
+                    <tr>
+                        <th>位</th>
+                        <th>请求编号</th>
+                        <th>车辆</th>
+                        <th>车主</th>
+                        <th>入队</th>
+                        <th>预计</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="e : ${fastQueue}">
+                        <td><span class="text-mono" th:text="${e.queueNumber}">F1</span></td>
+                        <td><span class="text-mono" th:text="${e.requestNumber}">REQ-001</span></td>
+                        <td th:text="${e.vehicle.plateNumber}">京A</td>
+                        <td th:text="${e.submitter.name}">车主</td>
+                        <td th:text="${#temporals.format(e.createdAt, 'HH:mm:ss')}">00:00</td>
+                        <td th:text="${e.estimatedWaitMinutes} + ' min'">5 min</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- 慢充队列 -->
+        <div class="card">
+            <h2>
+                <i data-lucide="turtle"></i>
+                慢充队列
+                <span class="badge badge-warning" th:text="${#lists.size(slowQueue)}">0</span>
+            </h2>
+            <div th:if="${slowQueue.isEmpty()}" class="empty-state">
+                <i data-lucide="clipboard-list"></i>
+                <p>暂无排队</p>
+            </div>
+            <table th:if="${!slowQueue.isEmpty()}">
+                <thead>
+                    <tr>
+                        <th>位</th>
+                        <th>请求编号</th>
+                        <th>车辆</th>
+                        <th>车主</th>
+                        <th>入队</th>
+                        <th>预计</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="e : ${slowQueue}">
+                        <td><span class="text-mono" th:text="${e.queueNumber}">T1</span></td>
+                        <td><span class="text-mono" th:text="${e.requestNumber}">REQ-001</span></td>
+                        <td th:text="${e.vehicle.plateNumber}">京A</td>
+                        <td th:text="${e.submitter.name}">车主</td>
+                        <td th:text="${#temporals.format(e.createdAt, 'HH:mm:ss')}">00:00</td>
+                        <td th:text="${e.estimatedWaitMinutes} + ' min'">15 min</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ── 活跃会话 ── -->
+    <div class="card">
+        <h2>
+            <i data-lucide="zap"></i>
+            活跃会话
+            <span class="badge badge-success" th:text="${#lists.size(sessions)}">0</span>
+        </h2>
+        <div th:if="${sessions.isEmpty()}" class="empty-state">
+            <i data-lucide="battery-charging"></i>
+            <p>当前无活跃会话</p>
+        </div>
+        <table th:if="${!sessions.isEmpty()}">
+            <thead>
+                <tr>
+                    <th>会话编号</th>
+                    <th>桩</th>
+                    <th>车辆</th>
+                    <th>车主</th>
+                    <th>开始</th>
+                    <th>状态</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr th:each="s : ${sessions}">
+                    <td><span class="text-mono" th:text="${s.sessionNumber}">SES-001</span></td>
+                    <td>
+                        <span th:text="${s.pile.pileNumber}">P01</span>
+                        <span class="text-xs" style="color:var(--gray-400);"
+                              th:text="'(' + (${s.pile.type.name() == 'FAST' ? '快充' : '慢充'}) + ')'"></span>
+                    </td>
+                    <td th:text="${s.vehicle?.plateNumber}">京A</td>
+                    <td th:text="${s.vehicle?.owner?.name}">车主</td>
+                    <td th:text="${#temporals.format(s.startTime, 'HH:mm:ss')}">00:00</td>
+                    <td>
+                        <span class="badge"
+                              th:classappend="${s.status.name() == 'CHARGING' ? 'badge-success' : 'badge-warning'}"
+                              th:text="${s.status}">CHARGING</span>
+                    </td>
+                    <td>
+                        <a th:href="@{/admin/sessions/{id}(id=${s.id})}" class="btn btn-sm">
+                            <i data-lucide="eye" style="width:0.75rem;height:0.75rem;"></i>
+                            详情
+                        </a>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- ── 超时停车 ── -->
+    <div class="card" th:if="${not unpaidOvertime.isEmpty()}">
+        <h2>
+            <i data-lucide="timer-off"></i>
+            超时停车
+            <span class="badge badge-danger" th:text="${#lists.size(unpaidOvertime)}">0</span>
+        </h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>车牌</th>
+                    <th>应离场时间</th>
+                    <th>累计超时费</th>
+                    <th>状态</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr th:each="o : ${unpaidOvertime}">
+                    <td th:text="${o.session?.vehicle?.plateNumber}">京A</td>
+                    <td th:if="${o.shouldLeaveAt != null}" th:text="${#temporals.format(o.shouldLeaveAt, 'MM-dd HH:mm')}">-</td>
+                    <td th:if="${o.shouldLeaveAt == null}">-</td>
+                    <td th:text="${(o.overtimeFee != null ? o.overtimeFee : 0) + ' 元'}">0.00 元</td>
+                    <td><span class="badge badge-warning">超时未缴费</span></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- ── 近期故障 ── -->
+    <div class="card" th:if="${not faults.isEmpty()}">
+        <h2>
+            <i data-lucide="alert-triangle"></i>
+            近期故障
+        </h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>时间</th>
+                    <th>桩</th>
+                    <th>描述</th>
+                    <th>状态</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr th:each="f : ${faults}">
+                    <td th:text="${#temporals.format(f.reportedAt, 'MM-dd HH:mm')}">00:00</td>
+                    <td th:text="${f.pile?.pileNumber}">P01</td>
+                    <td th:text="${f.description}">-</td>
+                    <td>
+                        <span class="badge"
+                              th:classappend="${f.status.name() == 'PENDING' ? 'badge-warning' :
+                                               f.status.name() == 'CONFIRMED' ? 'badge-danger' :
+                                               f.status.name() == 'REJECTED' ? 'badge-default' :
+                                               'badge-success'}"
+                              th:text="${f.status.name() == 'PENDING' ? '待确认' :
+                                        f.status.name() == 'CONFIRMED' ? '已确认' :
+                                        f.status.name() == 'REJECTED' ? '已驳回' : '已解决'}">待确认</span>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Lucide 图标渲染 -->
+<script>lucide.createIcons();</script>
+<script th:src="@{/js/api.js}"></script>
+<script th:src="@{/js/ws.js}"></script>
+</body>
+</html>

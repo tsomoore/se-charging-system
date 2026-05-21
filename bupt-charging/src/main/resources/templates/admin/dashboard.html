@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/header :: head('管理面板')"></head>
+<body>
+<div th:replace="fragments/header :: navbar('admin')"></div>
+
+<div class="container">
+    <h1>🖥️ 中控管理面板</h1>
+    <p>管理员：<strong th:text="${user.name}"></strong></p>
+
+    <div th:if="${success}" class="alert alert-success" th:text="${success}"></div>
+    <div th:if="${error}" class="alert alert-error" th:text="${error}"></div>
+
+    <!-- 充电桩状态总览 -->
+    <div class="card">
+        <h2>🔌 充电桩状态
+            <span class="hint">（快充可用 <strong th:text="${fastAvailable}">0</strong> |
+             慢充可用 <strong th:text="${slowAvailable}">0</strong>）</span>
+        </h2>
+        <div class="pile-grid">
+            <div th:each="pile : ${piles}" class="pile-card"
+                 th:classappend="${pile.status.name() == 'AVAILABLE' ? 'pile-available' :
+                                  pile.status.name() == 'OCCUPIED'  ? 'pile-occupied' :
+                                  pile.status.name() == 'FAULT'     ? 'pile-fault' : 'pile-maintenance'}">
+                <div class="pile-number" th:text="${pile.pileNumber}">P01</div>
+                <div class="pile-type" th:text="${pile.type == 'FAST' ? '⚡快充' : '🐢慢充'}">快充</div>
+                <div class="pile-status" th:text="${pile.status}">AVAILABLE</div>
+                <a th:href="@{/admin/piles/{id}(id=${pile.id})}" class="btn btn-sm">详情</a>
+
+                <!-- 非故障桩可报故障 -->
+                <form th:if="${pile.status.name() != 'FAULT' and pile.status.name() != 'MAINTENANCE'}"
+                      th:action="@{/admin/faults}" method="post" style="margin-top:8px">
+                    <input type="hidden" name="pileId" th:value="${pile.id}">
+                    <input type="text" name="description" placeholder="故障描述" required
+                           style="width:80%;margin-bottom:4px">
+                    <button type="submit" class="btn btn-danger btn-sm">报告故障</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="grid-2">
+        <!-- 快充队列 -->
+        <div class="card">
+            <h2>⚡ 快充队列 <span class="badge" th:text="${#lists.size(fastQueue)}">0</span></h2>
+            <div th:if="${fastQueue.isEmpty()}"><p>无人排队</p></div>
+            <table th:if="${!fastQueue.isEmpty()}">
+                <thead><tr><th>位</th><th>车辆</th><th>等待</th></tr></thead>
+                <tbody>
+                    <tr th:each="e : ${fastQueue}">
+                        <td th:text="${e.position}">1</td>
+                        <td th:text="${e.request.vehicle.plateNumber}">京A</td>
+                        <td th:text="${e.estimatedWaitMinutes} + ' min'">5 min</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- 慢充队列 -->
+        <div class="card">
+            <h2>🐢 慢充队列 <span class="badge" th:text="${#lists.size(slowQueue)}">0</span></h2>
+            <div th:if="${slowQueue.isEmpty()}"><p>无人排队</p></div>
+            <table th:if="${!slowQueue.isEmpty()}">
+                <thead><tr><th>位</th><th>车辆</th><th>等待</th></tr></thead>
+                <tbody>
+                    <tr th:each="e : ${slowQueue}">
+                        <td th:text="${e.position}">1</td>
+                        <td th:text="${e.request.vehicle.plateNumber}">京A</td>
+                        <td th:text="${e.estimatedWaitMinutes} + ' min'">15 min</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- 活跃会话 -->
+    <div class="card">
+        <h2>⚡ 活跃充电会话</h2>
+        <div th:if="${activeSessions.isEmpty()}"><p>当前无活跃会话</p></div>
+        <table th:if="${!activeSessions.isEmpty()}">
+            <thead><tr><th>会话编号</th><th>桩</th><th>车辆</th><th>开始</th><th>预计结束</th><th>操作</th></tr></thead>
+            <tbody>
+                <tr th:each="s : ${activeSessions}">
+                    <td th:text="${s.sessionNumber}">SES-001</td>
+                    <td th:text="${s.pile.pileNumber}">P01</td>
+                    <td th:text="${s.vehicle.plateNumber}">京A</td>
+                    <td th:text="${#temporals.format(s.startTime, 'HH:mm')}">00:00</td>
+                    <td th:text="${s.estimatedEndTime ? #temporals.format(s.estimatedEndTime, 'HH:mm') : '-'}">00:00</td>
+                    <td>
+                        <form th:action="@{/admin/sessions/{id}/force-end(id=${s.id})}" method="post">
+                            <button type="submit" class="btn btn-danger btn-sm">强制终止</button>
+                        </form>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- 故障列表 -->
+    <div class="card">
+        <h2>⚠️ 未解决故障 <span class="badge badge-error" th:text="${#lists.size(unresolvedFaults)}">0</span></h2>
+        <div th:if="${unresolvedFaults.isEmpty()}"><p>👍 无故障</p></div>
+        <table th:if="${!unresolvedFaults.isEmpty()}">
+            <thead><tr><th>桩</th><th>时间</th><th>描述</th><th>操作</th></tr></thead>
+            <tbody>
+                <tr th:each="f : ${unresolvedFaults}">
+                    <td th:text="${f.pile.pileNumber}">P01</td>
+                    <td th:text="${#temporals.format(f.reportedAt, 'HH:mm:ss')}">00:00</td>
+                    <td th:text="${f.description}">故障描述</td>
+                    <td>
+                        <form th:action="@{/admin/faults/{id}/resolve(id=${f.id})}" method="post">
+                            <button type="submit" class="btn btn-success btn-sm">解决</button>
+                        </form>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- 未付账单 -->
+    <div class="card">
+        <h2>💰 未支付账单 <span class="badge" th:text="${#lists.size(unpaidBills)}">0</span></h2>
+        <table th:if="${!unpaidBills.isEmpty()}">
+            <thead><tr><th>账单编号</th><th>车主</th><th>金额</th></tr></thead>
+            <tbody>
+                <tr th:each="b : ${unpaidBills}">
+                    <td th:text="${b.billNumber}">BIL-001</td>
+                    <td th:text="${b.session.vehicle.owner.name}">车主</td>
+                    <td th:text="${#numbers.formatDecimal(b.totalAmount, 1, 2)} + ' 元'">0.00 元</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- 超时未离场 -->
+    <div class="card" th:if="${!unpaidOvertime.isEmpty()}">
+        <h2>⏰ 超时未离场 <span class="badge badge-warning" th:text="${#lists.size(unpaidOvertime)}">0</span></h2>
+        <table>
+            <thead><tr><th>会话</th><th>应离场</th><th>超时</th></tr></thead>
+            <tbody>
+                <tr th:each="o : ${unpaidOvertime}">
+                    <td th:text="${o.session.sessionNumber}">SES-001</td>
+                    <td th:text="${#temporals.format(o.shouldLeaveAt, 'HH:mm')}">00:00</td>
+                    <td th:text="${o.overtimeMinutes} + ' min'">0 min</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script th:src="@{/js/ws.js}"></script>
+<script th:src="@{/js/api.js}"></script>
+<script>
+    /* global ChargingWS */
+    let adminReloadTimer = null;
+    function debouncedReload() {
+        if (adminReloadTimer) clearTimeout(adminReloadTimer);
+        adminReloadTimer = setTimeout(function() { location.reload(); }, 500);
+    }
+    ChargingWS.subscribeAdmin(
+        function(piles)  { debouncedReload(); },
+        function(queue)  { debouncedReload(); },
+        function(queue)  { debouncedReload(); },
+        function(session){ debouncedReload(); },
+        function(bill)   { debouncedReload(); }
+    );
+</script>
+</body>
+</html>

@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-CN">
+<head th:replace="fragments/header :: head(title='数据报表')"></head>
+<body>
+<div th:replace="fragments/header :: navbar(active='reports')"></div>
+
+<main class="container">
+    <div class="page-header">
+        <h1><i data-lucide="bar-chart-3"></i> 数据报表</h1>
+        <span class="hint">充电站运营数据统计</span>
+    </div>
+
+    <!-- ═══════════════════════════════ 日报 ═══════════════════════════════ -->
+    <div class="card" style="margin-bottom:var(--space-6);">
+        <h2><i data-lucide="calendar"></i> 日报表</h2>
+        <p style="color:var(--text-secondary);margin-bottom:var(--space-3);">
+            <span th:text="${dailyReport.startTime != null ? #temporals.format(dailyReport.startTime, 'yyyy-MM-dd') : ''}"></span>
+            ~
+            <span th:text="${dailyReport.endTime != null ? #temporals.format(dailyReport.endTime, 'yyyy-MM-dd') : ''}"></span>
+        </p>
+
+        <div th:if="${dailyReport.piles == null or dailyReport.piles.isEmpty()}" class="empty-state">
+            <i data-lucide="clipboard-list"></i>
+            <p>今日暂无充电记录</p>
+        </div>
+
+        <table th:if="${dailyReport.piles != null and !dailyReport.piles.isEmpty()}">
+            <thead>
+                <tr>
+                    <th>充电桩编号</th>
+                    <th>类型</th>
+                    <th>累计充电次数</th>
+                    <th>累计充电时长(h)</th>
+                    <th>累计充电量(kWh)</th>
+                    <th>累计充电费(元)</th>
+                    <th>累计服务费(元)</th>
+                    <th>累计总费用(元)</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr th:each="pr : ${dailyReport.piles}">
+                    <td class="text-mono" th:text="${pr.pileNumber}">P01</td>
+                    <td>
+                        <span th:if="${pr.pileType != null and pr.pileType.name() == 'FAST'}"
+                              style="color:var(--fast-color);">⚡快充</span>
+                        <span th:if="${pr.pileType != null and pr.pileType.name() == 'SLOW'}"
+                              style="color:var(--slow-color);">🐢慢充</span>
+                    </td>
+                    <td th:text="${pr.chargeCount}">0</td>
+                    <td th:text="${#numbers.formatDecimal(pr.totalMinutes / 60.0, 1, 1)}">0.0</td>
+                    <td th:text="${#numbers.formatDecimal(pr.totalEnergy, 1, 2)}">0.00</td>
+                    <td th:text="${#numbers.formatDecimal(pr.chargingFee, 1, 2)}">0.00</td>
+                    <td th:text="${#numbers.formatDecimal(pr.serviceFee, 1, 2)}">0.00</td>
+                    <td th:text="${#numbers.formatDecimal(pr.totalFee, 1, 2)}">0.00</td>
+                </tr>
+            </tbody>
+            <tfoot th:if="${dailyReport.totalCount > 0}">
+                <tr style="font-weight:700;background:var(--gray-50);">
+                    <td colspan="2">合计</td>
+                    <td th:text="${dailyReport.totalCount}">0</td>
+                    <td>-</td>
+                    <td>-</td>
+                    <td>-</td>
+                    <td>-</td>
+                    <td th:text="${#numbers.formatDecimal(dailyReport.totalFee, 1, 2)}">0.00</td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+
+    <!-- ═══════════════════════════════ 周报 ═══════════════════════════════ -->
+    <div class="card" style="margin-bottom:var(--space-6);">
+        <h2><i data-lucide="calendar-range"></i> 周报表</h2>
+        <p style="color:var(--text-secondary);margin-bottom:var(--space-3);">
+            <span th:text="${weeklyReport.startTime != null ? #temporals.format(weeklyReport.startTime, 'yyyy-MM-dd') : ''}"></span>
+            ~
+            <span th:text="${weeklyReport.endTime != null ? #temporals.format(weeklyReport.endTime, 'yyyy-MM-dd') : ''}"></span>
+        </p>
+
+        <div th:if="${weeklyReport.piles == null or weeklyReport.piles.isEmpty()}" class="empty-state">
+            <i data-lucide="clipboard-list"></i>
+            <p>本周暂无充电记录</p>
+        </div>
+
+        <table th:if="${weeklyReport.piles != null and !weeklyReport.piles.isEmpty()}">
+            <thead>
+                <tr>
+                    <th>充电桩编号</th>
+                    <th>类型</th>
+                    <th>累计充电次数</th>
+                    <th>累计充电时长(h)</th>
+                    <th>累计充电量(kWh)</th>
+                    <th>累计充电费(元)</th>
+                    <th>累计服务费(元)</th>
+                    <th>累计总费用(元)</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr th:each="pr : ${weeklyReport.piles}">
+                    <td class="text-mono" th:text="${pr.pileNumber}">P01</td>
+                    <td>
+                        <span th:if="${pr.pileType != null and pr.pileType.name() == 'FAST'}"
+                              style="color:var(--fast-color);">⚡快充</span>
+                        <span th:if="${pr.pileType != null and pr.pileType.name() == 'SLOW'}"
+                              style="color:var(--slow-color);">🐢慢充</span>
+                    </td>
+                    <td th:text="${pr.chargeCount}">0</td>
+                    <td th:text="${#numbers.formatDecimal(pr.totalMinutes / 60.0, 1, 1)}">0.0</td>
+                    <td th:text="${#numbers.formatDecimal(pr.totalEnergy, 1, 2)}">0.00</td>
+                    <td th:text="${#numbers.formatDecimal(pr.chargingFee, 1, 2)}">0.00</td>
+                    <td th:text="${#numbers.formatDecimal(pr.serviceFee, 1, 2)}">0.00</td>
+                    <td th:text="${#numbers.formatDecimal(pr.totalFee, 1, 2)}">0.00</td>
+                </tr>
+            </tbody>
+            <tfoot th:if="${weeklyReport.totalCount > 0}">
+                <tr style="font-weight:700;background:var(--gray-50);">
+                    <td colspan="2">合计</td>
+                    <td th:text="${weeklyReport.totalCount}">0</td>
+                    <td>-</td>
+                    <td>-</td>
+                    <td>-</td>
+                    <td>-</td>
+                    <td th:text="${#numbers.formatDecimal(weeklyReport.totalFee, 1, 2)}">0.00</td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+
+    <!-- ═══════════════════════════════ 月报 ═══════════════════════════════ -->
+    <div class="card">
+        <h2><i data-lucide="calendar-days"></i> 月报表</h2>
+        <p style="color:var(--text-secondary);margin-bottom:var(--space-3);">
+            <span th:text="${monthlyReport.startTime != null ? #temporals.format(monthlyReport.startTime, 'yyyy-MM-dd') : ''}"></span>
+            ~
+            <span th:text="${monthlyReport.endTime != null ? #temporals.format(monthlyReport.endTime, 'yyyy-MM-dd') : ''}"></span>
+        </p>
+
+        <div th:if="${monthlyReport.piles == null or monthlyReport.piles.isEmpty()}" class="empty-state">
+            <i data-lucide="clipboard-list"></i>
+            <p>本月暂无充电记录</p>
+        </div>
+
+        <table th:if="${monthlyReport.piles != null and !monthlyReport.piles.isEmpty()}">
+            <thead>
+                <tr>
+                    <th>充电桩编号</th>
+                    <th>类型</th>
+                    <th>累计充电次数</th>
+                    <th>累计充电时长(h)</th>
+                    <th>累计充电量(kWh)</th>
+                    <th>累计充电费(元)</th>
+                    <th>累计服务费(元)</th>
+                    <th>累计总费用(元)</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr th:each="pr : ${monthlyReport.piles}">
+                    <td class="text-mono" th:text="${pr.pileNumber}">P01</td>
+                    <td>
+                        <span th:if="${pr.pileType != null and pr.pileType.name() == 'FAST'}"
+                              style="color:var(--fast-color);">⚡快充</span>
+                        <span th:if="${pr.pileType != null and pr.pileType.name() == 'SLOW'}"
+                              style="color:var(--slow-color);">🐢慢充</span>
+                    </td>
+                    <td th:text="${pr.chargeCount}">0</td>
+                    <td th:text="${#numbers.formatDecimal(pr.totalMinutes / 60.0, 1, 1)}">0.0</td>
+                    <td th:text="${#numbers.formatDecimal(pr.totalEnergy, 1, 2)}">0.00</td>
+                    <td th:text="${#numbers.formatDecimal(pr.chargingFee, 1, 2)}">0.00</td>
+                    <td th:text="${#numbers.formatDecimal(pr.serviceFee, 1, 2)}">0.00</td>
+                    <td th:text="${#numbers.formatDecimal(pr.totalFee, 1, 2)}">0.00</td>
+                </tr>
+            </tbody>
+            <tfoot th:if="${monthlyReport.totalCount > 0}">
+                <tr style="font-weight:700;background:var(--gray-50);">
+                    <td colspan="2">合计</td>
+                    <td th:text="${monthlyReport.totalCount}">0</td>
+                    <td>-</td>
+                    <td>-</td>
+                    <td>-</td>
+                    <td>-</td>
+                    <td th:text="${#numbers.formatDecimal(monthlyReport.totalFee, 1, 2)}">0.00</td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+</main>
+
+<script>lucide.createIcons();</script>
+</body>
+</html>

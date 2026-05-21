@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-CN">
+<head th:replace="fragments/header :: head(title='会话详情')"></head>
+<body>
+<div th:replace="fragments/header :: navbar(active='admin')"></div>
+
+<main class="container">
+    <!-- ── 面包屑 ── -->
+    <div class="breadcrumb">
+        <a th:href="@{/admin/dashboard}">中控面板</a>
+        <span class="separator">›</span>
+        <span th:text="${session.sessionNumber}">SES-001</span>
+    </div>
+
+    <!-- ── 页面标题 ── -->
+    <div class="page-header">
+        <h1>
+            <i data-lucide="activity"></i>
+            充电会话详情 —
+            <span th:text="${session.sessionNumber}">SES-001</span>
+        </h1>
+        <span class="badge"
+              th:classappend="${session.status.name() == 'CHARGING' ? 'badge-success' :
+                               session.status.name() == 'COMPLETED' ? 'badge-info' :
+                               session.status.name() == 'TERMINATED' ? 'badge-warning' : 'badge-danger'}"
+              th:text="${session.status}">CHARGING</span>
+    </div>
+
+    <!-- ── 基本信息 ── -->
+    <div class="card">
+        <h2><i data-lucide="info"></i> 基本信息</h2>
+        <dl class="detail-grid">
+            <dt>会话编号</dt>
+            <dd th:text="${session.sessionNumber}">SES-001</dd>
+            <dt>充电桩</dt>
+            <dd>
+                <a th:href="@{/admin/piles/{id}(id=${session.pile.id})}"
+                   th:text="${session.pile.pileNumber}">P01</a>
+            </dd>
+            <dt>车辆</dt>
+            <dd th:text="${session.vehicle.plateNumber ?: '—'}">京A12345</dd>
+            <dt>开始时间</dt>
+            <dd th:text="${#temporals.format(session.startTime, 'yyyy-MM-dd HH:mm')}">2026-05-09 10:00</dd>
+            <dt>预计结束</dt>
+            <dd th:text="${session.estimatedEndTime != null ? #temporals.format(session.estimatedEndTime, 'yyyy-MM-dd HH:mm') : '—'}">—</dd>
+            <dt>实际结束</dt>
+            <dd th:text="${session.endTime != null ? #temporals.format(session.endTime, 'yyyy-MM-dd HH:mm') : '—'}">—</dd>
+            <dt>充电时长</dt>
+            <dd th:text="${session.actualDurationMinutes != null ? session.actualDurationMinutes + ' 分钟' : '—'}">—</dd>
+            <dt>消耗电量</dt>
+            <dd th:text="${session.energyConsumed != null ? #numbers.formatDecimal(session.energyConsumed, 1, 2) + ' kWh' : '—'}">—</dd>
+            <dt>充电费用</dt>
+            <dd th:text="${session.chargingCost != null ? '¥' + #numbers.formatDecimal(session.chargingCost, 1, 2) : '—'}">—</dd>
+            <dt>状态</dt>
+            <dd>
+                <span class="badge"
+                      th:classappend="${session.status.name() == 'CHARGING' ? 'badge-success' :
+                                       session.status.name() == 'COMPLETED' ? 'badge-info' :
+                                       session.status.name() == 'TERMINATED' ? 'badge-warning' : 'badge-danger'}"
+                      th:text="${session.status}">CHARGING</span>
+            </dd>
+        </dl>
+
+        <!-- 强制结束操作（仅充电中可用） -->
+        <div class="btn-group" style="margin-top:var(--space-4);"
+             th:if="${session.status.name() == 'CHARGING'}">
+            <form th:action="@{/admin/sessions/{id}/force-end(id=${session.id})}" method="post"
+                  onsubmit="return confirm('确定强制终止该会话？')">
+                <button type="submit" class="btn btn-danger">
+                    <i data-lucide="stop-circle"></i> 强制终止会话
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ── 关联账单 ── -->
+    <div class="card" th:if="${session.bill != null}">
+        <h2><i data-lucide="receipt"></i> 关联账单</h2>
+        <dl class="detail-grid">
+            <dt>账单编号</dt>
+            <dd th:text="${session.bill.billNumber}">BIL-001</dd>
+            <dt>总金额</dt>
+            <dd th:text="'¥' + #numbers.formatDecimal(session.bill.totalAmount, 1, 2)">¥0.00</dd>
+            <dt>已付金额</dt>
+            <dd th:text="'¥' + #numbers.formatDecimal(session.bill.paidAmount, 1, 2)">¥0.00</dd>
+            <dt>状态</dt>
+            <dd>
+                <span class="badge"
+                      th:classappend="${session.bill.status.name() == 'PAID' ? 'badge-success' : 'badge-warning'}"
+                      th:text="${session.bill.status}">UNPAID</span>
+            </dd>
+            <dt>支付时间</dt>
+            <dd th:text="${session.bill.paidAt != null ? #temporals.format(session.bill.paidAt, 'yyyy-MM-dd HH:mm') : '—'}">—</dd>
+        </dl>
+    </div>
+
+    <!-- ── 超时停车 ── -->
+    <div class="card" th:if="${session.overtimeRecord != null}">
+        <h2><i data-lucide="clock"></i> 超时停车记录</h2>
+        <dl class="detail-grid">
+            <dt>预计离场</dt>
+            <dd th:text="${session.overtimeRecord.expectedLeaveTime != null ? #temporals.format(session.overtimeRecord.expectedLeaveTime, 'yyyy-MM-dd HH:mm') : '—'}">—</dd>
+            <dt>实际离场</dt>
+            <dd th:text="${session.overtimeRecord.actualLeaveTime != null ? #temporals.format(session.overtimeRecord.actualLeaveTime, 'yyyy-MM-dd HH:mm') : '—'}">—</dd>
+            <dt>超时分钟</dt>
+            <dd th:text="${session.overtimeRecord.overtimeMinutes != null ? session.overtimeRecord.overtimeMinutes + ' 分钟' : '—'}">—</dd>
+            <dt>超时费</dt>
+            <dd th:text="${session.overtimeRecord.overtimeFee != null ? '¥' + #numbers.formatDecimal(session.overtimeRecord.overtimeFee, 1, 2) : '—'}">—</dd>
+            <dt>已支付</dt>
+            <dd th:text="${session.overtimeRecord.paid ? '是' : '否'}">否</dd>
+        </dl>
+    </div>
+</main>
+
+<div th:replace="fragments/footer :: footer"></div>
+<script th:inline="javascript">
+    lucide.createIcons();
+</script>
+</body>
+</html>

@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/header :: head('车主中心')"></head>
+<body>
+<div th:replace="fragments/header :: navbar('owner')"></div>
+
+<div class="container">
+    <h1>🚗 车主中心</h1>
+    <p>欢迎，<strong th:text="${user.name}">车主</strong></p>
+
+    <!-- 消息提示 -->
+    <div th:if="${success}" class="alert alert-success" th:text="${success}"></div>
+    <div th:if="${error}" class="alert alert-error" th:text="${error}"></div>
+    <div th:if="${warning}" class="alert alert-warning" th:text="${warning}"></div>
+
+    <div class="grid-2">
+        <!-- 左侧：提交充电请求 -->
+        <div class="card">
+            <h2>📝 提交充电请求</h2>
+            <form th:action="@{/owner/requests}" method="post">
+                <div class="form-group">
+                    <label>选择车辆</label>
+                    <select name="vehicleId" required>
+                        <option value="">-- 请选择 --</option>
+                        <option th:each="v : ${vehicles}"
+                                th:value="${v.id}"
+                                th:text="${v.plateNumber} + (${v.vehicleModel} ? ' (' + ${v.vehicleModel} + ')' : '')"></option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>充电类型</label>
+                    <select name="pileType" required>
+                        <option value="FAST">⚡ 快充</option>
+                        <option value="SLOW">🐢 慢充</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary">提交请求</button>
+            </form>
+            <p class="hint">
+                快充队列：<strong th:text="${fastQueueSize}">0</strong> 人等待 |
+                慢充队列：<strong th:text="${slowQueueSize}">0</strong> 人等待
+            </p>
+        </div>
+
+        <!-- 右侧：进行中的会话 -->
+        <div class="card">
+            <h2>🔌 我的会话</h2>
+            <div th:if="${sessions.isEmpty()}"><p>暂无充电记录</p></div>
+            <div th:each="s : ${sessions}" class="session-item">
+                <p><strong th:text="${s.sessionNumber}">SES-001</strong></p>
+                <p>桩：<span th:text="${s.pile.pileNumber}">P01</span>
+                    (<span th:text="${s.pile.type}">FAST</span>)</p>
+                <p>开始：<span th:text="${#temporals.format(s.startTime, 'HH:mm:ss')}">00:00</span></p>
+                <p th:if="${s.estimatedEndTime}">
+                    预计结束：<span th:text="${#temporals.format(s.estimatedEndTime, 'HH:mm:ss')}">00:00</span>
+                </p>
+                <p>状态：<span class="badge" th:classappend="${s.status.name() == 'CHARGING' ? 'badge-active' : 'badge-done'}"
+                                th:text="${s.status}">CHARGING</span></p>
+
+                <div th:if="${s.status.name() == 'CHARGING'}">
+                    <form th:action="@{/owner/sessions/{id}/end(id=${s.id})}" method="post" style="display:inline">
+                        <button type="submit" class="btn btn-success btn-sm">结束充电</button>
+                    </form>
+                </div>
+                <div th:if="${s.status.name() == 'COMPLETED' or s.status.name() == 'TERMINATED'}">
+                    <form th:action="@{/owner/leave/{sessionId}(sessionId=${s.id})}" method="post" style="display:inline">
+                        <button type="submit" class="btn btn-sm">记录离场</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 请求历史 -->
+    <div class="card">
+        <h2>📋 我的请求</h2>
+        <div th:if="${requests.isEmpty()}"><p>暂无请求</p></div>
+        <table th:if="${!requests.isEmpty()}">
+            <thead>
+                <tr>
+                    <th>请求编号</th><th>车辆</th><th>类型</th><th>状态</th><th>排队号</th><th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr th:each="r : ${requests}">
+                    <td th:text="${r.requestNumber}">REQ-001</td>
+                    <td th:text="${r.vehicle.plateNumber}">京A12345</td>
+                    <td th:text="${r.requestedPileType}">FAST</td>
+                    <td><span class="badge" th:text="${r.status}">PENDING</span></td>
+                    <td th:text="${r.queueNumber} ?: '-'">-</td>
+                    <td>
+                        <form th:if="${r.status.name() == 'PENDING' or r.status.name() == 'QUEUED'}"
+                              th:action="@{/owner/requests/{id}/cancel(id=${r.id})}" method="post">
+                            <button type="submit" class="btn btn-danger btn-sm">取消</button>
+                        </form>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- 账单 -->
+    <div class="card">
+        <h2>💰 账单</h2>
+        <div th:if="${bills.isEmpty()}"><p>暂无账单</p></div>
+        <table th:if="${!bills.isEmpty()}">
+            <thead>
+                <tr>
+                    <th>账单编号</th><th>会话</th><th>金额</th><th>状态</th><th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr th:each="b : ${bills}">
+                    <td th:text="${b.billNumber}">BIL-001</td>
+                    <td th:text="${b.session.sessionNumber}">SES-001</td>
+                    <td th:text="${#numbers.formatDecimal(b.totalAmount, 1, 2)} + ' 元'">0.00 元</td>
+                    <td><span class="badge" th:text="${b.status}">UNPAID</span></td>
+                    <td>
+                        <form th:if="${b.status.name() == 'UNPAID'}"
+                              th:action="@{/owner/bills/{id}/pay(id=${b.id})}" method="post">
+                            <button type="submit" class="btn btn-success btn-sm">支付</button>
+                        </form>
+                        <span th:if="${b.status.name() == 'PAID'}" th:text="'已支付于 ' + ${#temporals.format(b.paidAt, 'HH:mm')}"></span>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script th:src="@{/js/ws.js}"></script>
+<script th:src="@{/js/api.js}"></script>
+<script>
+    /* global ChargingWS */
+    let ownerReloadTimer = null;
+    function debouncedReload() {
+        if (ownerReloadTimer) clearTimeout(ownerReloadTimer);
+        ownerReloadTimer = setTimeout(function() { location.reload(); }, 500);
+    }
+    ChargingWS.subscribeOwner(
+        function(pile)   { debouncedReload(); },
+        function(queue)  { document.getElementById('fastQueueSize').textContent = queue.length; },
+        function(queue)  { document.getElementById('slowQueueSize').textContent = queue.length; },
+        function(session){ debouncedReload(); },
+        function(bill)   { debouncedReload(); }
+    );
+</script>
+</body>
+</html>

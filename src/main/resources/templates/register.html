@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>注册 — BUPT 充电站</title>
+
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/v2.css}">
+
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="login-page">
+<div class="login-container">
+    <h1>
+        <i data-lucide="plug-zap"></i>
+        BUPT 充电站
+    </h1>
+    <h2>用户注册</h2>
+
+    <!-- 错误提示 -->
+    <div th:if="${error}" class="alert alert-error">
+        <i data-lucide="alert-triangle"></i>
+        <span th:text="${error}"></span>
+    </div>
+
+    <!-- 注册表单 -->
+    <form th:action="@{/register}" method="post">
+        <div class="form-group">
+            <label for="username">
+                <i data-lucide="user" style="width:0.875rem;height:0.875rem;"></i>
+                用户名
+            </label>
+            <input type="text" id="username" name="username" required autofocus
+                   placeholder="输入用户名（唯一）"
+                   th:value="${username}">
+        </div>
+
+        <div class="form-group">
+            <label for="password">
+                <i data-lucide="lock" style="width:0.875rem;height:0.875rem;"></i>
+                密码
+            </label>
+            <input type="password" id="password" name="password" required
+                   placeholder="至少6位">
+        </div>
+
+        <div class="form-group">
+            <label for="confirmPassword">
+                <i data-lucide="lock" style="width:0.875rem;height:0.875rem;"></i>
+                确认密码
+            </label>
+            <input type="password" id="confirmPassword" name="confirmPassword" required
+                   placeholder="再次输入密码">
+        </div>
+
+        <div class="form-group">
+            <label for="name">
+                <i data-lucide="id-card" style="width:0.875rem;height:0.875rem;"></i>
+                姓名
+            </label>
+            <input type="text" id="name" name="name" required
+                   placeholder="输入姓名"
+                   th:value="${name}">
+        </div>
+
+        <div class="form-group">
+            <label for="phone">
+                <i data-lucide="phone" style="width:0.875rem;height:0.875rem;"></i>
+                手机号
+            </label>
+            <input type="text" id="phone" name="phone" required
+                   placeholder="输入手机号"
+                   th:value="${phone}">
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block">
+            <i data-lucide="user-plus"></i>
+            注 册
+        </button>
+    </form>
+
+    <p class="hint">
+        已有账号？
+        <a th:href="@{/login}">去登录</a>
+    </p>
+</div>
+
+<script>lucide.createIcons();</script>
+</body>
+</html>

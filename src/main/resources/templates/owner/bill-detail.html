@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/header :: head('账单明细')"></head>
+<body>
+<div th:replace="fragments/header :: navbar('bills')"></div>
+
+<div class="container">
+    <!-- ── 面包屑 ── -->
+    <div class="breadcrumb">
+        <a th:href="@{/owner/bills}">我的账单</a>
+        <span class="separator">›</span>
+        <span th:text="${bill.billNumber}">BIL-001</span>
+        <span class="separator">›</span>
+        <span>明细</span>
+    </div>
+
+    <!-- ── 页面标题 ── -->
+    <div class="page-header">
+        <h1>
+            <i data-lucide="receipt"></i>
+            <span th:text="${bill.billNumber}">BIL-001</span>
+            明细
+        </h1>
+        <span class="badge"
+              th:classappend="${bill.status.name() == 'PAID' ? 'badge-success' : 'badge-warning'}"
+              th:text="${bill.status}">UNPAID</span>
+    </div>
+
+    <!-- ── 基本信息 ── -->
+    <div class="card">
+        <h2>
+            <i data-lucide="info"></i>
+            基本信息
+        </h2>
+        <dl class="detail-grid">
+            <dt>账单编号</dt>
+            <dd><span class="text-mono" th:text="${bill.billNumber}">BIL-001</span></dd>
+            <dt>关联会话</dt>
+            <dd><span class="text-mono" th:text="${bill.session?.sessionNumber}">SES-001</span></dd>
+            <dt>充电桩</dt>
+            <dd>
+                <span th:text="${bill.session?.pile?.pileNumber}">P01</span>
+                <span class="text-xs" style="color:var(--gray-400);margin-left:4px;"
+                      th:text="'(' + (${bill.session?.pile?.type?.name() == 'FAST' ? '快充' : '慢充'}) + ')'"></span>
+            </dd>
+            <dt>车辆</dt>
+            <dd th:text="${bill.session?.vehicle?.plateNumber}">京A</dd>
+            <dt>充电时间</dt>
+            <dd>
+                <span th:text="${bill.session?.startTime != null ? #temporals.format(bill.session.startTime, 'yyyy-MM-dd HH:mm') : '-'}">2026-01-01 00:00</span>
+                <span> — </span>
+                <span th:text="${bill.session?.endTime != null ? #temporals.format(bill.session.endTime, 'yyyy-MM-dd HH:mm') : '进行中'}">2026-01-01 00:30</span>
+            </dd>
+            <dt>详单生成时间</dt>
+            <dd th:text="${bill.createdAt != null ? #temporals.format(bill.createdAt, 'yyyy-MM-dd HH:mm') : '-'}">-</dd>
+            <dt>充电电量</dt>
+            <dd th:text="${bill.session?.energyConsumed != null ? #numbers.formatDecimal(bill.session.energyConsumed, 1, 2) + ' kWh' : '-'}">-</dd>
+            <dt>充电时长</dt>
+            <dd th:text="${bill.session?.actualDurationMinutes != null ? bill.session.actualDurationMinutes + ' 分钟' : '-'}">-</dd>
+            <dt>状态</dt>
+            <dd>
+                <span class="badge"
+                      th:classappend="${bill.status.name() == 'PAID' ? 'badge-success' : 'badge-warning'}"
+                      th:text="${bill.status}">UNPAID</span>
+            </dd>
+        </dl>
+    </div>
+
+    <!-- ── 费用明细 ── -->
+    <div class="card">
+        <h2>
+            <i data-lucide="calculator"></i>
+            费用明细
+        </h2>
+
+        <!-- 每项费用 -->
+        <div th:each="item : ${bill.items}" style="display:flex;justify-content:space-between;align-items:center;
+             padding:var(--space-3) 0;border-bottom:1px solid var(--gray-100);">
+            <div>
+                <div style="font-weight:500;" th:text="${item.description}">充电费</div>
+                <div class="text-xs" style="color:var(--gray-400);" th:text="'×' + ${item.amount} + ' 元'">× 24.00 元</div>
+            </div>
+            <span class="text-mono" style="font-weight:600;"
+                  th:text="${#numbers.formatDecimal(item.amount, 1, 2)} + ' 元'">24.00 元</span>
+        </div>
+
+        <!-- 合计 -->
+        <div style="display:flex;justify-content:flex-end;align-items:center;padding-top:var(--space-4);
+             margin-top:var(--space-2);border-top:2px solid var(--gray-800);gap:var(--space-2);">
+            <span style="font-weight:700;color:var(--gray-800);">合计：</span>
+            <span class="amount-display"
+                  th:classappend="${bill.status.name() == 'UNPAID' ? 'amount-unpaid' : 'amount-paid'}"
+                  th:text="${#numbers.formatDecimal(bill.totalAmount, 1, 2)} + ' 元'">28.50 元</span>
+        </div>
+    </div>
+
+    <!-- ── 支付操作 ── -->
+    <div th:if="${bill.status.name() == 'UNPAID'}" class="card text-center">
+        <p style="margin-bottom:var(--space-4);color:var(--gray-600);">
+            <i data-lucide="clock" style="width:1rem;height:1rem;"></i>
+            该账单尚未支付
+        </p>
+        <form th:action="@{/owner/bills/{id}/pay(id=${bill.id})}" method="post"
+              onsubmit="return confirm('确认支付 ¥' + document.getElementById('amount').textContent + '？')">
+            <button type="submit" class="btn btn-success btn-lg">
+                <i data-lucide="credit-card"></i>
+                立即支付 ¥<span id="amount" th:text="${#numbers.formatDecimal(bill.totalAmount, 1, 2)}">28.50</span>
+            </button>
+        </form>
+    </div>
+
+    <!-- ── 已支付提示 ── -->
+    <div th:if="${bill.status.name() == 'PAID'}" class="alert alert-success">
+        <i data-lucide="check-circle"></i>
+        该账单已于
+        <span th:text="${bill.paidAt != null ? #temporals.format(bill.paidAt, 'yyyy-MM-dd HH:mm') : '-'}">2026-01-01 00:30</span>
+        支付
+    </div>
+
+    <!-- ── 返回按钮 ── -->
+    <a th:href="@{/owner/bills}" class="btn">
+        <i data-lucide="arrow-left"></i>
+        返回账单列表
+    </a>
+</div>
+
+<!-- Lucide 图标渲染 -->
+<script>lucide.createIcons();</script>
+</body>
+</html>

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/header :: head('排队状态')"></head>
+<body>
+<div th:replace="fragments/header :: navbar('owner')"></div>
+
+<div class="container">
+    <h1>📊 排队状态</h1>
+
+    <div class="grid-2">
+        <div class="card">
+            <h2>⚡ 快充队列</h2>
+            <div th:if="${fastQueue.isEmpty()}"><p>当前无等待</p></div>
+            <table th:if="${!fastQueue.isEmpty()}">
+                <thead><tr><th>位置</th><th>请求编号</th><th>车辆</th><th>预计等待</th></tr></thead>
+                <tbody>
+                    <tr th:each="entry : ${fastQueue}">
+                        <td th:text="${entry.position}">1</td>
+                        <td th:text="${entry.request.requestNumber}">REQ-001</td>
+                        <td th:text="${entry.request.vehicle.plateNumber}">京A</td>
+                        <td th:text="${entry.estimatedWaitMinutes} + ' 分钟'">5 分钟</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="card">
+            <h2>🐢 慢充队列</h2>
+            <div th:if="${slowQueue.isEmpty()}"><p>当前无等待</p></div>
+            <table th:if="${!slowQueue.isEmpty()}">
+                <thead><tr><th>位置</th><th>请求编号</th><th>车辆</th><th>预计等待</th></tr></thead>
+                <tbody>
+                    <tr th:each="entry : ${slowQueue}">
+                        <td th:text="${entry.position}">1</td>
+                        <td th:text="${entry.request.requestNumber}">REQ-001</td>
+                        <td th:text="${entry.request.vehicle.plateNumber}">京A</td>
+                        <td th:text="${entry.estimatedWaitMinutes} + ' 分钟'">15 分钟</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <a th:href="@{/owner/dashboard}" class="btn">← 返回车主中心</a>
+</div>
+<script th:src="@{/js/ws.js}"></script>
+<script th:src="@{/js/api.js}"></script>
+</body>
+</html>

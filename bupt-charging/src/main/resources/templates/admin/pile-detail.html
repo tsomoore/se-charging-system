@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/header :: head('桩详情')"></head>
+<body>
+<div th:replace="fragments/header :: navbar('admin')"></div>
+
+<div class="container">
+    <h1>🔌 充电桩详情 — <span th:text="${pile.pileNumber}">P01</span></h1>
+
+    <div class="card">
+        <table>
+            <tr><th>编号</th><td th:text="${pile.pileNumber}">P01</td></tr>
+            <tr><th>类型</th><td th:text="${pile.type == 'FAST' ? '⚡ 快充' : '🐢 慢充'}"></td></tr>
+            <tr><th>状态</th><td><span class="badge" th:text="${pile.status}">AVAILABLE</span></td></tr>
+            <tr><th>位置</th><td th:text="${pile.location ?: '-'}">-</td></tr>
+        </table>
+    </div>
+
+    <div class="card">
+        <h2>📋 故障历史</h2>
+        <div th:if="${faults.isEmpty()}"><p>该桩无故障记录</p></div>
+        <table th:if="${!faults.isEmpty()}">
+            <thead><tr><th>时间</th><th>描述</th><th>是否解决</th><th>解决时间</th></tr></thead>
+            <tbody>
+                <tr th:each="f : ${faults}">
+                    <td th:text="${#temporals.format(f.reportedAt, 'MM-dd HH:mm')}">00:00</td>
+                    <td th:text="${f.description}">-</td>
+                    <td th:text="${f.resolved ? '✅' : '❌'}"></td>
+                    <td th:text="${f.resolvedAt ? #temporals.format(f.resolvedAt, 'MM-dd HH:mm') : '-'}">-</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <a th:href="@{/admin/dashboard}" class="btn">← 返回中控面板</a>
+</div>
+</body>
+</html>

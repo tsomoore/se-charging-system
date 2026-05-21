@@ -58,7 +58,7 @@ public class RequestService {
 
     /** 提交充电请求 */
     @Transactional
-    public ChargingRequest submitRequest(User submitter, Long vehicleId, PileType requestedType, Double requestedKwh) {
+    public ChargingRequest requestCharge(User submitter, Long vehicleId, PileType requestedType, Double requestedKwh) {
         // 充电站全局启停检查
         if (!configService.get().isStationEnabled()) {
             throw new IllegalStateException("充电站已暂停服务，请稍后再试");

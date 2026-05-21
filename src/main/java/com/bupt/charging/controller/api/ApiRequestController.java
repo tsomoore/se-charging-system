@@ -25,7 +25,7 @@ public class ApiRequestController {
                                     Principal principal) {
         User user = userService.findByUsername(principal.getName()).orElseThrow();
         try {
-            ChargingRequest req = requestService.submitRequest(user, vehicleId, pileType, requestedKwh);
+            ChargingRequest req = requestService.requestCharge(user, vehicleId, pileType, requestedKwh);
             schedulingService.processNewRequest(req);
             return ResponseEntity.ok(Map.of("requestId", req.getId(), "requestNumber", req.getRequestNumber(), "status", req.getStatus().name(), "requestedKwh", req.getRequestedKwh()));
         } catch (Exception e) {

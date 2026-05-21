@@ -73,7 +73,7 @@ public class ChargingTimeoutTask {
             if (elapsed >= maxMinutes) {
                 log.warn("会话 {} 超过最大充电时长限制（{} 分钟，已充 {} 分钟），自动结束",
                         s.getSessionNumber(), maxMinutes, elapsed);
-                sessionService.endSession(s.getId(), "超过最大充电时长限制，系统自动结束");
+                sessionService.endCharging(s.getId(), "超过最大充电时长限制，系统自动结束");
                 continue;
             }
 
@@ -84,7 +84,7 @@ public class ChargingTimeoutTask {
                 if (energySoFar >= targetKwh) {
                     log.info("会话 {} 已达到请求电量（{} kWh，实际充入 ≈{} kWh），自动结束",
                             s.getSessionNumber(), targetKwh, String.format("%.1f", energySoFar));
-                    sessionService.endSession(s.getId(), "已达到请求电量");
+                    sessionService.endCharging(s.getId(), "已达到请求电量");
                     pushService.pushSessions(s);
                 }
             }

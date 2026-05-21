@@ -34,7 +34,7 @@ public class ApiBillController {
     @PostMapping("/{id}/pay")
     public ResponseEntity<?> pay(@PathVariable Long id) {
         try {
-            billingService.payBill(id);
+            billingService.pay(id);
             return ResponseEntity.ok(Map.of("message", "账单已支付"));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));

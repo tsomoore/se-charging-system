@@ -9,7 +9,7 @@ import javax.validation.constraints.NotNull;
  * 提交充电请求 DTO
  */
 @Data
-public class SubmitRequestDTO {
+public class RequestChargeDTO {
 
     @NotNull(message = "请选择车辆")
     private Long vehicleId;

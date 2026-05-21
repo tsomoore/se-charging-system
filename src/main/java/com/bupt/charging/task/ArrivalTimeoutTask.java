@@ -5,7 +5,9 @@ import com.bupt.charging.config.WebSocketPushService;
 import com.bupt.charging.entity.ChargingRequest;
 import com.bupt.charging.entity.RequestStatus;
 import com.bupt.charging.repository.ChargingRequestRepository;
-import com.bupt.charging.service.*;
+import com.bupt.charging.service.ConfigService;
+import com.bupt.charging.service.PileService;
+import com.bupt.charging.service.SchedulingService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -28,7 +30,6 @@ public class ArrivalTimeoutTask {
     private final ChargingRequestRepository requestRepository;
     private final PileService pileService;
     private final SchedulingService schedulingService;
-    private final SessionService sessionService;
     private final WebSocketPushService pushService;
     private final ConfigService configService;
     private final TimeProvider timeProvider;
@@ -43,62 +44,43 @@ public class ArrivalTimeoutTask {
             t.setDaemon(true);
             return t;
         });
-        executor.scheduleAtFixedRate(this::doCheck, 3, 15, TimeUnit.SECONDS);
-        log.info("到场检查器已启动（每15秒）");
+        executor.scheduleAtFixedRate(this::doCheck, 30, 30, TimeUnit.SECONDS);
+        log.info("到场超时检查器已启动（每30秒）");
     }
 
     @PreDestroy
     public void stopChecker() {
-        if (executor != null) {
-            executor.shutdownNow();
-        }
+        if (executor != null) executor.shutdownNow();
     }
 
     private void doCheck() {
         try {
-            transactionTemplate.executeWithoutResult(status -> checkArrivals());
+            transactionTemplate.executeWithoutResult(status -> checkTimeouts());
         } catch (Exception e) {
-            log.error("到场检查异常: {}", e.getMessage(), e);
+            log.error("到场超时检查异常: {}", e.getMessage(), e);
         }
     }
 
-    private void checkArrivals() {
+    private void checkTimeouts() {
         int deadlineMinutes = configService.get().getArrivalDeadlineMinutes();
         List<ChargingRequest> inProgress = requestRepository.findByStatus(RequestStatus.IN_PROGRESS);
         LocalDateTime now = timeProvider.getNow();
 
         for (ChargingRequest req : inProgress) {
-            if (req.getCalledAt() == null) continue;
-
-            if (req.getSession() == null && req.getAssignedPile() != null) {
-                sessionService.startSession(req, req.getAssignedPile());
-                log.info("车辆 {} 自动到场，会话开始：桩 {}",
-                        req.getVehicle().getPlateNumber(),
-                        req.getAssignedPile().getPileNumber());
-                pushService.pushAllPiles(pileService.listAll());
-                continue;
-            }
-
-            if (req.getSession() != null) continue;
-
+            if (req.getSession() != null || req.getCalledAt() == null) continue;
             long waited = Duration.between(req.getCalledAt(), now).toMinutes();
             if (waited >= deadlineMinutes) {
                 log.warn("请求 {} 到场超时（等待 {} 分钟，时限 {} 分钟），释放桩 {}",
                         req.getRequestNumber(), waited, deadlineMinutes,
                         req.getAssignedPile() != null ? req.getAssignedPile().getPileNumber() : "未知");
-
                 req.setStatus(RequestStatus.TIMEOUT);
                 requestRepository.save(req);
-
                 if (req.getAssignedPile() != null) {
                     pileService.markAvailable(req.getAssignedPile().getId());
                     schedulingService.triggerNextAssignment(req.getAssignedPile());
                 }
-                try {
-                    pushService.pushAllPiles(pileService.listAll());
-                } catch (Exception e) {
-                    log.error("WebSocket 推送失败（超时）：{}", e.getMessage(), e);
-                }
+                try { pushService.pushAllPiles(pileService.listAll()); }
+                catch (Exception e) { log.error("WebSocket 推送失败（超时）：{}", e.getMessage(), e); }
             }
         }
     }

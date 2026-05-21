@@ -67,7 +67,14 @@ public class SessionService {
         return type == PileType.FAST ? FAST_POWER_KW : SLOW_POWER_KW;
     }
 
-    /** 开始充电：创建会话 */
+    public ChargingSession notifyStartCharging(ChargingRequest request, ChargingPile pile) {
+        request.setCalledAt(timeProvider.getNow());
+        request.setStatus(RequestStatus.IN_PROGRESS);
+        request.setAssignedPile(pile);
+        pileService.markOccupied(pile.getId());
+        return startSession(request, pile);
+    }
+
     public ChargingSession startSession(ChargingRequest request, ChargingPile pile) {
         ChargingSession session = new ChargingSession();
         session.setSessionNumber(generateSessionNumber());
@@ -142,7 +149,7 @@ public class SessionService {
     }
 
     /** 正常结束充电 */
-    public ChargingSession endSession(Long sessionId, String reason) {
+    public ChargingSession endCharging(Long sessionId, String reason) {
         ChargingSession session = sessionRepository.findById(sessionId)
                 .orElseThrow(() -> new IllegalArgumentException("会话不存在"));
 
@@ -186,7 +193,7 @@ public class SessionService {
         pileService.markAvailable(session.getPile().getId());
 
         // 生成账单
-        Bill bill = billingService.generateBill(session);
+        Bill bill = billingService.returnBill(session);
 
         // 生成详单（正常结束）
         detailService.generateDetail(session, bill, ChargingDetail.DetailEndType.NORMAL);
@@ -241,7 +248,7 @@ public class SessionService {
         session.getRequest().setStatus(RequestStatus.COMPLETED);
 
         // 生成账单（按实际充电量计费）
-        Bill bill = billingService.generateBill(session);
+        Bill bill = billingService.returnBill(session);
 
         // 生成详单（故障终止）
         detailService.generateDetail(session, bill, ChargingDetail.DetailEndType.FAULT);
@@ -288,7 +295,7 @@ public class SessionService {
         session.getRequest().setStatus(RequestStatus.COMPLETED);
 
         pileService.markAvailable(session.getPile().getId());
-        Bill bill = billingService.generateBill(session);
+        Bill bill = billingService.returnBill(session);
         detailService.generateDetail(session, bill, ChargingDetail.DetailEndType.USER_END);
         schedulingService.triggerNextAssignment(session.getPile());
 

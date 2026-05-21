@@ -64,7 +64,7 @@ public class BillingService {
     private static final double OVERTIME_FEE_PER_MINUTE = 0.5;
 
     /** 为充电会话生成账单 */
-    public Bill generateBill(ChargingSession session) {
+    public Bill returnBill(ChargingSession session) {
         // 快速路径：已有账单则直接返回
         Optional<Bill> existing = billRepository.findBySessionId(session.getId());
         if (existing.isPresent()) {
@@ -143,7 +143,7 @@ public class BillingService {
     }
 
     /** 支付账单 */
-    public Bill payBill(Long billId) {
+    public Bill pay(Long billId) {
         Bill bill = billRepository.findById(billId)
                 .orElseThrow(() -> new IllegalArgumentException("账单不存在"));
 

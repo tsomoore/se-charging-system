@@ -49,14 +49,14 @@ public class OwnerController {
 
     /** 提交充电请求 */
     @PostMapping("/requests")
-    public String submitRequest(@RequestParam Long vehicleId,
+    public String requestCharge(@RequestParam Long vehicleId,
                                 @RequestParam PileType pileType,
                                 @RequestParam(required = false) Double requestedKwh,
                                 Principal principal,
                                 RedirectAttributes ra) {
         User user = userService.findByUsername(principal.getName()).orElseThrow();
         try {
-            ChargingRequest req = requestService.submitRequest(user, vehicleId, pileType, requestedKwh);
+            ChargingRequest req = requestService.requestCharge(user, vehicleId, pileType, requestedKwh);
             schedulingService.processNewRequest(req);
             ra.addFlashAttribute("success", "请求已提交：" + req.getRequestNumber());
         } catch (Exception e) {
@@ -135,14 +135,14 @@ public class OwnerController {
 
     /** 结束充电 */
     @PostMapping("/sessions/{id}/end")
-    public String endSession(@PathVariable Long id, Principal principal, RedirectAttributes ra) {
+    public String endCharging(@PathVariable Long id, Principal principal, RedirectAttributes ra) {
         User user = userService.findByUsername(principal.getName()).orElseThrow();
         try {
             ChargingSession session = sessionService.findById(id).orElseThrow();
             if (!session.getRequest().getSubmitter().getId().equals(user.getId())) {
                 throw new IllegalArgumentException("无权操作该会话");
             }
-            session = sessionService.endSession(id, "用户手动结束");
+            session = sessionService.endCharging(id, "用户手动结束");
             ra.addFlashAttribute("success", "充电已结束，账单已生成");
         } catch (Exception e) {
             ra.addFlashAttribute("error", e.getMessage());
@@ -152,14 +152,14 @@ public class OwnerController {
 
     /** 支付账单 */
     @PostMapping("/bills/{id}/pay")
-    public String payBill(@PathVariable Long id, Principal principal, RedirectAttributes ra) {
+    public String pay(@PathVariable Long id, Principal principal, RedirectAttributes ra) {
         User user = userService.findByUsername(principal.getName()).orElseThrow();
         try {
             Bill bill = billingService.findById(id).orElseThrow();
             if (!bill.getSession().getRequest().getSubmitter().getId().equals(user.getId())) {
                 throw new IllegalArgumentException("无权操作该账单");
             }
-            billingService.payBill(id);
+            billingService.pay(id);
             ra.addFlashAttribute("success", "账单已支付");
         } catch (Exception e) {
             ra.addFlashAttribute("error", e.getMessage());

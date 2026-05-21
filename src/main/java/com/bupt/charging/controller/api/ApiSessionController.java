@@ -25,9 +25,9 @@ public class ApiSessionController {
     }
 
     @PostMapping("/{id}/end")
-    public ResponseEntity<?> endSession(@PathVariable Long id, @RequestParam(required = false) String reason) {
+    public ResponseEntity<?> endCharging(@PathVariable Long id, @RequestParam(required = false) String reason) {
         try {
-            ChargingSession session = sessionService.endSession(id, reason);
+            ChargingSession session = sessionService.endCharging(id, reason);
             return ResponseEntity.ok(Map.of("sessionId", session.getId(), "status", session.getStatus().name()));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));

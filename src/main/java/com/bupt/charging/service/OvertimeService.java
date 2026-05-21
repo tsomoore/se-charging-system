@@ -76,7 +76,7 @@ public class OvertimeService {
 
             // 追加超时费到账单
             billingService.findBySessionId(sessionId).ifPresent(bill -> {
-                billingService.addOvertimeFee(bill, (int) overtimeMinutes);
+                billingService.createParkingFee(bill, (int) overtimeMinutes);
             });
 
             // WebSocket 推送：释放车位，桩状态刷新

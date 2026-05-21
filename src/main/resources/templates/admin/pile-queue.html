@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/header :: head('桩队列')"></head>
+<body>
+<div th:replace="fragments/header :: navbar('admin')"></div>
+
+<div class="container">
+    <div class="page-header">
+        <h1>
+            <i data-lucide="list-ordered"></i>
+            充电桩队列
+        </h1>
+        <span class="hint">
+            桩 <strong th:text="${pile.pileNumber}">P01</strong>
+            (<span th:text="${pile.type.name() == 'FAST' ? '快充' : '慢充'}">快充</span>)
+        </span>
+    </div>
+
+    <div th:if="${pileQueue == null or pileQueue.isEmpty()}" class="empty-state">
+        <i data-lucide="clipboard-list"></i>
+        <p>该桩队列为空</p>
+    </div>
+
+    <table th:if="${pileQueue != null and !pileQueue.isEmpty()}">
+        <thead>
+            <tr>
+                <th>位置</th>
+                <th>请求编号</th>
+                <th>车辆</th>
+                <th>请求电量(kWh)</th>
+                <th>入队时间</th>
+                <th>预计等待(分钟)</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr th:each="pq : ${pileQueue}">
+                <td th:text="${pq.position}">1</td>
+                <td th:text="${pq.request.requestNumber}">REQ-001</td>
+                <td th:text="${pq.request.vehicle.plateNumber}">京A</td>
+                <td th:text="${pq.request.requestedKwh != null ? pq.request.requestedKwh : '-'}">60</td>
+                <td th:text="${#temporals.format(pq.joinedAt, 'HH:mm:ss')}">00:00</td>
+                <td th:text="${pq.estimatedWaitMinutes}">30</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <a th:href="@{/admin/dashboard}" class="btn btn-sm" style="margin-top:12px;">
+        <i data-lucide="arrow-left"></i>
+        返回中控面板
+    </a>
+</div>
+
+<script>lucide.createIcons();</script>
+</body>
+</html>

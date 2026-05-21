@@ -33,22 +33,22 @@ public class ConfigService {
     }
 
     @Transactional
-    public ChargingConfig update(ChargingConfig updated) {
+    public ChargingConfig setParameters(ChargingConfig setParametersd) {
         ChargingConfig config = configRepository.findAll().get(0);
-        config.setFastPileCount(updated.getFastPileCount());
-        config.setSlowPileCount(updated.getSlowPileCount());
-        config.setSharedWaitingCapacity(updated.getSharedWaitingCapacity());
-        config.setMaxQueuePerPile(updated.getMaxQueuePerPile());
-        config.setMaxAvailableSlots(updated.getMaxAvailableSlots());
-        config.setArrivalDeadlineMinutes(updated.getArrivalDeadlineMinutes());
-        config.setFreeLeaveBufferMinutes(updated.getFreeLeaveBufferMinutes());
-        config.setOvertimeFeePerMinute(updated.getOvertimeFeePerMinute());
-        config.setFaultFreeCharging(updated.isFaultFreeCharging());
-        config.setMaxChargingMinutes(updated.getMaxChargingMinutes());
-        config.setStationEnabled(updated.isStationEnabled());
-        config.setBatchSchedulingEnabled(updated.isBatchSchedulingEnabled());
-        config.setFullBatchEnabled(updated.isFullBatchEnabled());
-        config.setFullBatchCapacity(updated.getFullBatchCapacity());
+        config.setFastPileCount(setParametersd.getFastPileCount());
+        config.setSlowPileCount(setParametersd.getSlowPileCount());
+        config.setSharedWaitingCapacity(setParametersd.getSharedWaitingCapacity());
+        config.setMaxQueuePerPile(setParametersd.getMaxQueuePerPile());
+        config.setMaxAvailableSlots(setParametersd.getMaxAvailableSlots());
+        config.setArrivalDeadlineMinutes(setParametersd.getArrivalDeadlineMinutes());
+        config.setFreeLeaveBufferMinutes(setParametersd.getFreeLeaveBufferMinutes());
+        config.setOvertimeFeePerMinute(setParametersd.getOvertimeFeePerMinute());
+        config.setFaultFreeCharging(setParametersd.isFaultFreeCharging());
+        config.setMaxChargingMinutes(setParametersd.getMaxChargingMinutes());
+        config.setStationEnabled(setParametersd.isStationEnabled());
+        config.setBatchSchedulingEnabled(setParametersd.isBatchSchedulingEnabled());
+        config.setFullBatchEnabled(setParametersd.isFullBatchEnabled());
+        config.setFullBatchCapacity(setParametersd.getFullBatchCapacity());
         cached = configRepository.save(config);
         return cached;
     }

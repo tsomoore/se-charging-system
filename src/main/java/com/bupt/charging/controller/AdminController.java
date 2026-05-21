@@ -65,12 +65,21 @@ public class AdminController {
 
     /** 桩详情 */
     @GetMapping("/piles/{id}")
-    public String pileDetail(@PathVariable Long id, Model model) {
+    public String checkChargingPile(@PathVariable Long id, Model model) {
         ChargingPile pile = pileService.findById(id).orElseThrow();
         model.addAttribute("pile", pile);
         model.addAttribute("faults", faultService.findByPile(id));
         model.addAttribute("activeSession", sessionService.findActiveByPile(id).orElse(null));
+        model.addAttribute("pileQueue", queueService.getPileQueue(id));
         return "admin/pile-detail";
+    }
+
+    @GetMapping("/piles/{id}/queue")
+    public String checkChargingPileQueue(@PathVariable Long id, Model model) {
+        ChargingPile pile = pileService.findById(id).orElseThrow();
+        model.addAttribute("pile", pile);
+        model.addAttribute("pileQueue", queueService.getPileQueue(id));
+        return "admin/pile-queue";
     }
 
     /** 报告故障 */

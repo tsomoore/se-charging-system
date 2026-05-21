@@ -72,7 +72,7 @@ public class OvertimeScheduler {
                 overtimeRepository.save(record);
 
                 billingService.findBySessionId(record.getSession().getId()).ifPresent(bill -> {
-                    billingService.addOvertimeFee(bill, (int) overtimeMinutes);
+                    billingService.createParkingFee(bill, (int) overtimeMinutes);
                 });
             }
         }

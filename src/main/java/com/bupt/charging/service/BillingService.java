@@ -121,7 +121,7 @@ public class BillingService {
     }
 
     /** 添加超时停车费 */
-    public void addOvertimeFee(Bill bill, int overtimeMinutes) {
+    public void createParkingFee(Bill bill, int overtimeMinutes) {
         double overtimeFee = Math.round(overtimeMinutes * OVERTIME_FEE_PER_MINUTE * 100.0) / 100.0;
         addBillItem(bill, BillItemType.OVERTIME_FEE,
                 String.format("超时停车费：%d 分钟 × %.2f 元/分钟", overtimeMinutes, OVERTIME_FEE_PER_MINUTE),

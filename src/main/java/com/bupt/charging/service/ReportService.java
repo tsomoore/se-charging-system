@@ -1,5 +1,6 @@
 package com.bupt.charging.service;
 
+import com.bupt.charging.config.TimeProvider;
 import com.bupt.charging.entity.*;
 import com.bupt.charging.repository.ChargingDetailRepository;
 import lombok.RequiredArgsConstructor;
@@ -26,27 +27,39 @@ public class ReportService {
 
     private final ChargingDetailRepository detailRepository;
     private final PileService pileService;
+    private final TimeProvider timeProvider;
 
-    /** 日报表：按桩统计当日数据 */
+    public ReportResult createReport(String timeRange) {
+        LocalDate today = timeProvider.getNow().toLocalDate();
+        return switch (timeRange) {
+            case "day" -> buildReport("日报表", today.atStartOfDay(), today.atTime(LocalTime.MAX));
+            case "week" -> buildReport("周报表",
+                    today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).atStartOfDay(),
+                    today.atTime(LocalTime.MAX));
+            case "month" -> buildReport("月报表",
+                    today.withDayOfMonth(1).atStartOfDay(),
+                    today.atTime(LocalTime.MAX));
+            default -> throw new IllegalArgumentException("timeRange must be day/week/month");
+        };
+    }
+
     public ReportResult dailyReport() {
-        LocalDate today = LocalDate.now();
+        LocalDate today = timeProvider.getNow().toLocalDate();
         LocalDateTime start = today.atStartOfDay();
         LocalDateTime end = today.atTime(LocalTime.MAX);
         return buildReport("日报表", start, end);
     }
 
-    /** 周报表：按桩统计本周（周一至周日）数据 */
     public ReportResult weeklyReport() {
-        LocalDate today = LocalDate.now();
+        LocalDate today = timeProvider.getNow().toLocalDate();
         LocalDate monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
         LocalDateTime start = monday.atStartOfDay();
         LocalDateTime end = today.atTime(LocalTime.MAX);
         return buildReport("周报表", start, end);
     }
 
-    /** 月报表：按桩统计本月（1日至今天）数据 */
     public ReportResult monthlyReport() {
-        LocalDate today = LocalDate.now();
+        LocalDate today = timeProvider.getNow().toLocalDate();
         LocalDate firstDay = today.withDayOfMonth(1);
         LocalDateTime start = firstDay.atStartOfDay();
         LocalDateTime end = today.atTime(LocalTime.MAX);

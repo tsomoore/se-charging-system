@@ -79,11 +79,11 @@ public class PileService {
 
     /**
      * 保存配置并同步充电桩数量（原子事务）
-     * 解决 configService.update 和 syncPilesWithConfig 分属两事务的割裂问题
+     * 解决 configService.setParameters 和 syncPilesWithConfig 分属两事务的割裂问题
      */
     @Transactional
     public void updateConfigAndSync(ChargingConfig updated) {
-        configService.update(updated);
+        configService.setParameters(updated);
         syncPilesWithConfig();
     }
 

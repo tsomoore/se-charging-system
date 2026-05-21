@@ -1,5 +1,6 @@
 package com.bupt.charging.service;
 
+import com.bupt.charging.config.TimeProvider;
 import com.bupt.charging.entity.*;
 import com.bupt.charging.repository.ChargingDetailRepository;
 import lombok.RequiredArgsConstructor;
@@ -23,19 +24,20 @@ import java.util.List;
 public class ChargingDetailService {
 
     private final ChargingDetailRepository detailRepository;
+    private final TimeProvider timeProvider;
 
     /** 为充电会话生成详单 */
     public ChargingDetail generateDetail(ChargingSession session, Bill bill,
                                           ChargingDetail.DetailEndType endType) {
         ChargingDetail detail = new ChargingDetail();
         detail.setDetailNumber(generateDetailNumber());
-        detail.setGeneratedAt(LocalDateTime.now());
+        detail.setGeneratedAt(timeProvider.getNow());
         detail.setSession(session);
         detail.setPileNumber(session.getPile().getPileNumber());
         detail.setEnergyConsumed(session.getEnergyConsumed() != null ? session.getEnergyConsumed() : 0.0);
         detail.setDurationMinutes(session.getActualDurationMinutes() != null ? session.getActualDurationMinutes() : 0);
         detail.setStartTime(session.getStartTime());
-        detail.setEndTime(session.getEndTime() != null ? session.getEndTime() : LocalDateTime.now());
+        detail.setEndTime(session.getEndTime() != null ? session.getEndTime() : timeProvider.getNow());
         detail.setEndType(endType);
         detail.setRequestNumber(session.getRequest() != null ? session.getRequest().getRequestNumber() : null);
 
@@ -96,7 +98,7 @@ public class ChargingDetailService {
 
     private String generateDetailNumber() {
         detailSeq++;
-        return "DTL-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"))
+        return "DTL-" + timeProvider.getNow().format(DateTimeFormatter.ofPattern("yyyyMMdd"))
                 + "-" + String.format("%03d", detailSeq);
     }
 }

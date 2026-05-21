@@ -1,5 +1,6 @@
 package com.bupt.charging.service;
 
+import com.bupt.charging.config.TimeProvider;
 import com.bupt.charging.config.WebSocketPushService;
 import com.bupt.charging.entity.*;
 import com.bupt.charging.repository.ChargingRequestRepository;
@@ -29,6 +30,7 @@ public class SchedulingService {
     private final ChargingRequestRepository requestRepository;
     private final WebSocketPushService pushService;
     private final ConfigService configService;
+    private final TimeProvider timeProvider;
 
     /**
      * 处理新提交的请求：
@@ -83,7 +85,7 @@ public class SchedulingService {
             if (next != null) {
                 ChargingRequest req = next.getRequest();
                 pileService.markOccupied(freedPile.getId());
-                req.setCalledAt(LocalDateTime.now());
+                req.setCalledAt(timeProvider.getNow());
                 req.setStatus(RequestStatus.IN_PROGRESS);
                 requestRepository.save(req);
                 log.info("桩 {} 从自身队列调度请求 {}", freedPile.getPileNumber(), req.getRequestNumber());
@@ -161,7 +163,7 @@ public class SchedulingService {
             PileQueue head = queueService.serveFromPile(bestPile.getId());
             if (head != null) {
                 pileService.markOccupied(bestPile.getId());
-                firstCar.setCalledAt(LocalDateTime.now());
+                firstCar.setCalledAt(timeProvider.getNow());
                 firstCar.setStatus(RequestStatus.IN_PROGRESS);
                 requestRepository.save(firstCar);
                 log.info("桩 {} 空闲，通知车主到场：请求 {}", bestPile.getPileNumber(),
@@ -223,7 +225,7 @@ public class SchedulingService {
             PileQueue head = queueService.serveFromPile(bestPile.getId());
             if (head != null) {
                 pileService.markOccupied(bestPile.getId());
-                bestReq.setCalledAt(LocalDateTime.now());
+                bestReq.setCalledAt(timeProvider.getNow());
                 bestReq.setStatus(RequestStatus.IN_PROGRESS);
                 requestRepository.save(bestReq);
                 log.info("§8a 批量调度：请求 {} → 桩 {}（充电 {}min）",
@@ -312,7 +314,7 @@ public class SchedulingService {
                 PileQueue head = queueService.serveFromPile(pile.getId());
                 if (head != null) {
                     pileService.markOccupied(pile.getId());
-                    req.setCalledAt(LocalDateTime.now());
+                    req.setCalledAt(timeProvider.getNow());
                     req.setStatus(RequestStatus.IN_PROGRESS);
                     requestRepository.save(req);
                     assigned++;
@@ -385,7 +387,7 @@ public class SchedulingService {
                 PileQueue head = queueService.serveFromPile(bestPile.getId());
                 if (head != null) {
                     pileService.markOccupied(bestPile.getId());
-                    firstCar.setCalledAt(LocalDateTime.now());
+                    firstCar.setCalledAt(timeProvider.getNow());
                     firstCar.setStatus(RequestStatus.IN_PROGRESS);
                     requestRepository.save(firstCar);
                     log.info("批量调度→直接充电：请求 {} 在桩 {} 开始充电", firstCar.getRequestNumber(), bestPile.getPileNumber());
@@ -408,7 +410,7 @@ public class SchedulingService {
                 if (req.getStatus() == RequestStatus.IN_PROGRESS && req.getSession() != null) {
                     ChargingSession session = req.getSession();
                     if (session.getEstimatedEndTime() != null) {
-                        long remaining = Duration.between(LocalDateTime.now(), session.getEstimatedEndTime()).toMinutes();
+                        long remaining = Duration.between(timeProvider.getNow(), session.getEstimatedEndTime()).toMinutes();
                         if (remaining > 0) waitTime += remaining;
                     }
                 }

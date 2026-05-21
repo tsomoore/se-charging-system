@@ -1,5 +1,6 @@
 package com.bupt.charging.service;
 
+import com.bupt.charging.config.TimeProvider;
 import com.bupt.charging.config.WebSocketPushService;
 import com.bupt.charging.entity.*;
 import com.bupt.charging.repository.ChargingPileRepository;
@@ -30,19 +31,22 @@ public class PileService {
     private final WebSocketPushService pushService;
     private final SchedulingService schedulingService;
     private final ConfigService configService;
+    private final TimeProvider timeProvider;
 
     public PileService(ChargingPileRepository pileRepository,
                        PileQueueRepository pileQueueRepository,
                        ChargingRequestRepository requestRepository,
                        WebSocketPushService pushService,
                        @org.springframework.context.annotation.Lazy SchedulingService schedulingService,
-                       ConfigService configService) {
+                       ConfigService configService,
+                       TimeProvider timeProvider) {
         this.pileRepository = pileRepository;
         this.pileQueueRepository = pileQueueRepository;
         this.requestRepository = requestRepository;
         this.pushService = pushService;
         this.schedulingService = schedulingService;
         this.configService = configService;
+        this.timeProvider = timeProvider;
     }
 
     /** 初始化充电桩（应用启动时调用，按配置动态建桩——仅首次运行） */
@@ -308,7 +312,7 @@ public class PileService {
 
             // 实际排队时长
             if (pq.getJoinedAt() != null) {
-                long actualWaitMin = Duration.between(pq.getJoinedAt(), LocalDateTime.now()).toMinutes();
+                long actualWaitMin = Duration.between(pq.getJoinedAt(), timeProvider.getNow()).toMinutes();
                 info.put("actualWaitMinutes", actualWaitMin);
             }
 

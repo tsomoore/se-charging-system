@@ -1,5 +1,6 @@
 package com.bupt.charging.task;
 
+import com.bupt.charging.config.TimeProvider;
 import com.bupt.charging.config.WebSocketPushService;
 import com.bupt.charging.entity.ChargingRequest;
 import com.bupt.charging.entity.RequestStatus;
@@ -32,13 +33,14 @@ public class ArrivalTimeoutTask {
     private final SchedulingService schedulingService;
     private final WebSocketPushService pushService;
     private final ConfigService configService;
+    private final TimeProvider timeProvider;
 
     @Scheduled(fixedRate = 30_000)
     @Transactional
     public void checkArrivalTimeouts() {
         int deadlineMinutes = configService.get().getArrivalDeadlineMinutes();
         List<ChargingRequest> inProgress = requestRepository.findByStatus(RequestStatus.IN_PROGRESS);
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = timeProvider.getNow();
 
         for (ChargingRequest req : inProgress) {
             // 仅处理"等待到场"的请求（session 尚未创建）

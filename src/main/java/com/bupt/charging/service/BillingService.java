@@ -1,5 +1,6 @@
 package com.bupt.charging.service;
 
+import com.bupt.charging.config.TimeProvider;
 import com.bupt.charging.config.WebSocketPushService;
 import com.bupt.charging.entity.*;
 import com.bupt.charging.repository.BillRepository;
@@ -37,15 +38,18 @@ public class BillingService {
     private final WebSocketPushService pushService;
     private final OvertimeService overtimeService;
     private final ConfigService configService;
+    private final TimeProvider timeProvider;
 
     public BillingService(BillRepository billRepository,
                           WebSocketPushService pushService,
                           @Lazy OvertimeService overtimeService,
-                          ConfigService configService) {
+                          ConfigService configService,
+                          TimeProvider timeProvider) {
         this.billRepository = billRepository;
         this.pushService = pushService;
         this.overtimeService = overtimeService;
         this.configService = configService;
+        this.timeProvider = timeProvider;
     }
 
     /** 分时电价（元/kWh） */
@@ -149,7 +153,7 @@ public class BillingService {
 
         bill.setPaidAmount(bill.getTotalAmount());
         bill.setStatus(BillStatus.PAID);
-        bill.setPaidAt(LocalDateTime.now());
+        bill.setPaidAt(timeProvider.getNow());
         Bill saved = billRepository.save(bill);
         pushService.pushBills(saved);
 
@@ -218,7 +222,7 @@ public class BillingService {
     }
 
     private String generateBillNumber() {
-        String date = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
+        String date = timeProvider.getNow().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
         long count = billRepository.count() + 1;
         return String.format("BIL-%s-%04d", date, count);
     }

@@ -1,5 +1,6 @@
 package com.bupt.charging.service;
 
+import com.bupt.charging.config.TimeProvider;
 import com.bupt.charging.config.WebSocketPushService;
 import com.bupt.charging.entity.*;
 import com.bupt.charging.repository.ChargingRequestRepository;
@@ -31,6 +32,7 @@ public class QueueService {
     private final ChargingRequestRepository requestRepository;
     private final WebSocketPushService pushService;
     private final ConfigService configService;
+    private final TimeProvider timeProvider;
 
     // ==================== 共享等候区 ====================
 
@@ -124,7 +126,7 @@ public class QueueService {
         pq.setPile(pile);
         pq.setPosition(position);
         pq.setRequest(request);
-        pq.setJoinedAt(LocalDateTime.now());
+        pq.setJoinedAt(timeProvider.getNow());
         pq.setEstimatedWaitMinutes(estimatePileWait(pile.getId(), position));
 
         // 从共享等候区移除
@@ -133,7 +135,7 @@ public class QueueService {
         // 更新请求状态
         request.setStatus(RequestStatus.ASSIGNED);
         request.setAssignedPile(pile);
-        request.setAssignedAt(LocalDateTime.now());
+        request.setAssignedAt(timeProvider.getNow());
         request.setEstimatedWaitMinutes(pq.getEstimatedWaitMinutes());
         requestRepository.save(request);
 
@@ -235,7 +237,7 @@ public class QueueService {
         waiting.add(insertAt, moved);
 
         // 更新所有请求的创建时间来模拟重新排序（使用纳秒差异保证顺序）
-        LocalDateTime base = LocalDateTime.now();
+        LocalDateTime base = timeProvider.getNow();
         for (int i = 0; i < waiting.size(); i++) {
             waiting.get(i).setCreatedAt(base.minusNanos((long)(waiting.size() - i) * 1000));
             requestRepository.save(waiting.get(i));

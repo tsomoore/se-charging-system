@@ -1,5 +1,6 @@
 package com.bupt.charging.service;
 
+import com.bupt.charging.config.TimeProvider;
 import com.bupt.charging.config.WebSocketPushService;
 import com.bupt.charging.entity.*;
 import com.bupt.charging.repository.ChargingSessionRepository;
@@ -31,6 +32,7 @@ public class SessionService {
     private final WebSocketPushService pushService;
     private final OvertimeService overtimeService;
     private final ConfigService configService;
+    private final TimeProvider timeProvider;
 
     public SessionService(ChargingSessionRepository sessionRepository,
                           PileService pileService,
@@ -39,7 +41,8 @@ public class SessionService {
                           @org.springframework.context.annotation.Lazy SchedulingService schedulingService,
                           WebSocketPushService pushService,
                           OvertimeService overtimeService,
-                          ConfigService configService) {
+                          ConfigService configService,
+                          TimeProvider timeProvider) {
         this.sessionRepository = sessionRepository;
         this.pileService = pileService;
         this.billingService = billingService;
@@ -48,6 +51,7 @@ public class SessionService {
         this.pushService = pushService;
         this.overtimeService = overtimeService;
         this.configService = configService;
+        this.timeProvider = timeProvider;
     }
 
     @Value("${charging.fast-charge-rate:1.0}")
@@ -63,13 +67,13 @@ public class SessionService {
         session.setPile(pile);
         session.setRequest(request);
         session.setVehicle(request.getVehicle());
-        session.setStartTime(LocalDateTime.now());
+        session.setStartTime(timeProvider.getNow());
 
         // 估算结束时间：假设满电需充约 60 kWh
         // 快充倍率 1.0（约 60 min），慢充倍率 0.33（约 180 min）
         double rate = pile.getType() == PileType.FAST ? fastChargeRate : slowChargeRate;
         int estimatedMinutes = (int) (60.0 / rate);
-        session.setEstimatedEndTime(LocalDateTime.now().plusMinutes(estimatedMinutes));
+        session.setEstimatedEndTime(timeProvider.getNow().plusMinutes(estimatedMinutes));
 
         session.setStatus(SessionStatus.CHARGING);
 
@@ -106,12 +110,12 @@ public class SessionService {
         session.setPile(pile);
         session.setRequest(request);
         session.setVehicle(request.getVehicle());
-        session.setStartTime(LocalDateTime.now());
+        session.setStartTime(timeProvider.getNow());
 
         // 估算结束时间
         double rate = pile.getType() == PileType.FAST ? fastChargeRate : slowChargeRate;
         int estimatedMinutes = (int) (60.0 / rate);
-        session.setEstimatedEndTime(LocalDateTime.now().plusMinutes(estimatedMinutes));
+        session.setEstimatedEndTime(timeProvider.getNow().plusMinutes(estimatedMinutes));
 
         session.setStatus(SessionStatus.CHARGING);
 
@@ -138,7 +142,7 @@ public class SessionService {
             throw new IllegalStateException("会话非充电中状态，无法结束");
         }
 
-        session.setEndTime(LocalDateTime.now());
+        session.setEndTime(timeProvider.getNow());
         session.setStatus(SessionStatus.COMPLETED);
 
         // 记录结束原因
@@ -202,7 +206,7 @@ public class SessionService {
             throw new IllegalStateException("会话非充电中状态");
         }
 
-        session.setEndTime(LocalDateTime.now());
+        session.setEndTime(timeProvider.getNow());
         session.setStatus(SessionStatus.FAULT_INTERRUPTED);
 
         long minutes = java.time.Duration.between(session.getStartTime(), session.getEndTime()).toMinutes();
@@ -248,7 +252,7 @@ public class SessionService {
             throw new IllegalStateException("会话非充电中状态");
         }
 
-        session.setEndTime(LocalDateTime.now());
+        session.setEndTime(timeProvider.getNow());
         session.setStatus(SessionStatus.TERMINATED);
 
         long minutes = java.time.Duration.between(session.getStartTime(), session.getEndTime()).toMinutes();
@@ -310,7 +314,7 @@ public class SessionService {
     }
 
     private String generateSessionNumber() {
-        String date = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
+        String date = timeProvider.getNow().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
         long count = sessionRepository.count() + 1;
         return String.format("SES-%s-%04d", date, count);
     }

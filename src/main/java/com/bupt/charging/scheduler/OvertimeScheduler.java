@@ -1,5 +1,6 @@
 package com.bupt.charging.scheduler;
 
+import com.bupt.charging.config.TimeProvider;
 import com.bupt.charging.entity.ParkingOvertimeRecord;
 import com.bupt.charging.repository.ParkingOvertimeRecordRepository;
 import com.bupt.charging.service.BillingService;
@@ -26,13 +27,14 @@ public class OvertimeScheduler {
     private final ParkingOvertimeRecordRepository overtimeRepository;
     private final BillingService billingService;
     private final ConfigService configService;
+    private final TimeProvider timeProvider;
 
     @Scheduled(fixedRate = 30_000)
     @Transactional
     public void scanOvertime() {
         try {
             List<ParkingOvertimeRecord> records = overtimeRepository.findByPaidFalseAndActualLeaveAtIsNull();
-            LocalDateTime now = LocalDateTime.now();
+            LocalDateTime now = timeProvider.getNow();
             double rate = configService.get().getOvertimeFeePerMinute();
 
             for (ParkingOvertimeRecord record : records) {

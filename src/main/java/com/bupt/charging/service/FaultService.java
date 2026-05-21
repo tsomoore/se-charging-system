@@ -1,5 +1,6 @@
 package com.bupt.charging.service;
 
+import com.bupt.charging.config.TimeProvider;
 import com.bupt.charging.config.WebSocketPushService;
 import com.bupt.charging.entity.*;
 import com.bupt.charging.repository.FaultRecordRepository;
@@ -36,6 +37,7 @@ public class FaultService {
     private final QueueService queueService;
     private final SchedulingService schedulingService;
     private final WebSocketPushService pushService;
+    private final TimeProvider timeProvider;
 
     /** 报告故障 — 仅创建 PENDING 记录，不影响桩 */
     public FaultRecord reportFault(Long pileId, String description, User reportedBy) {
@@ -45,7 +47,7 @@ public class FaultService {
         // 创建故障记录（PENDING 状态，不修改桩状态）
         FaultRecord record = new FaultRecord();
         record.setPile(pile);
-        record.setReportedAt(LocalDateTime.now());
+        record.setReportedAt(timeProvider.getNow());
         record.setDescription(description);
         record.setResolved(false);
         record.setStatus(FaultStatus.PENDING);
@@ -122,7 +124,7 @@ public class FaultService {
 
         record.setResolved(true);
         record.setStatus(FaultStatus.RESOLVED);
-        record.setResolvedAt(LocalDateTime.now());
+        record.setResolvedAt(timeProvider.getNow());
         faultRecordRepository.save(record);
 
         // 恢复桩状态为空闲

@@ -1,5 +1,6 @@
 package com.bupt.charging.service;
 
+import com.bupt.charging.config.TimeProvider;
 import com.bupt.charging.config.WebSocketPushService;
 import com.bupt.charging.entity.*;
 import com.bupt.charging.repository.ChargingRequestRepository;
@@ -31,6 +32,7 @@ public class RequestService {
     private final SchedulingService schedulingService;
     private final WebSocketPushService pushService;
     private final ConfigService configService;
+    private final TimeProvider timeProvider;
 
     public RequestService(ChargingRequestRepository requestRepository,
                           ChargingSessionRepository sessionRepository,
@@ -40,7 +42,8 @@ public class RequestService {
                           SessionService sessionService,
                           @Lazy SchedulingService schedulingService,
                           WebSocketPushService pushService,
-                          ConfigService configService) {
+                          ConfigService configService,
+                          TimeProvider timeProvider) {
         this.requestRepository = requestRepository;
         this.sessionRepository = sessionRepository;
         this.vehicleService = vehicleService;
@@ -50,6 +53,7 @@ public class RequestService {
         this.schedulingService = schedulingService;
         this.pushService = pushService;
         this.configService = configService;
+        this.timeProvider = timeProvider;
     }
 
     /** 提交充电请求 */
@@ -222,7 +226,7 @@ public class RequestService {
     public void assignPile(Long requestId, ChargingPile pile, String queueNumber) {
         requestRepository.findById(requestId).ifPresent(r -> {
             r.setAssignedPile(pile);
-            r.setAssignedAt(LocalDateTime.now());
+            r.setAssignedAt(timeProvider.getNow());
             r.setStatus(RequestStatus.ASSIGNED);
             r.setQueueNumber(queueNumber);
             requestRepository.save(r);
@@ -235,7 +239,7 @@ public class RequestService {
     }
 
     private String generateRequestNumber() {
-        String date = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
+        String date = timeProvider.getNow().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
         long count = requestRepository.count() + 1;
         return String.format("REQ-%s-%04d", date, count);
     }

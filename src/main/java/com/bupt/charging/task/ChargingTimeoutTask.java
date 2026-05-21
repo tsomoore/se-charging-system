@@ -1,5 +1,6 @@
 package com.bupt.charging.task;
 
+import com.bupt.charging.config.TimeProvider;
 import com.bupt.charging.entity.ChargingSession;
 import com.bupt.charging.entity.SessionStatus;
 import com.bupt.charging.repository.ChargingSessionRepository;
@@ -27,12 +28,13 @@ public class ChargingTimeoutTask {
     private final ChargingSessionRepository sessionRepository;
     private final SessionService sessionService;
     private final ConfigService configService;
+    private final TimeProvider timeProvider;
 
     @Scheduled(fixedRate = 30_000)
     public void checkChargingTimeouts() {
         int maxMinutes = configService.get().getMaxChargingMinutes();
         List<ChargingSession> charging = sessionRepository.findByStatus(SessionStatus.CHARGING);
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = timeProvider.getNow();
 
         for (ChargingSession s : charging) {
             if (s.getStartTime() == null) continue;

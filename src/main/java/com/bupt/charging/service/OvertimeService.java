@@ -1,5 +1,6 @@
 package com.bupt.charging.service;
 
+import com.bupt.charging.config.TimeProvider;
 import com.bupt.charging.config.WebSocketPushService;
 import com.bupt.charging.entity.*;
 import com.bupt.charging.repository.ParkingOvertimeRecordRepository;
@@ -28,6 +29,7 @@ public class OvertimeService {
     private final BillingService billingService;
     private final PileService pileService;
     private final WebSocketPushService pushService;
+    private final TimeProvider timeProvider;
 
     /**
      * 记录车辆应当离开的时间（充电结束时调用）
@@ -64,7 +66,7 @@ public class OvertimeService {
         ParkingOvertimeRecord record = overtimeRepository.findBySessionId(sessionId)
                 .orElseThrow(() -> new IllegalArgumentException("无超时记录"));
 
-        record.setActualLeaveAt(LocalDateTime.now());
+        record.setActualLeaveAt(timeProvider.getNow());
 
         if (record.getActualLeaveAt().isAfter(record.getShouldLeaveAt())) {
             long overtimeMinutes = Duration.between(record.getShouldLeaveAt(), record.getActualLeaveAt()).toMinutes();
@@ -113,7 +115,7 @@ public class OvertimeService {
     public void markOvertimeAsSettled(Long sessionId) {
         overtimeRepository.findBySessionId(sessionId).ifPresent(record -> {
             if (record.getActualLeaveAt() == null) {
-                record.setActualLeaveAt(LocalDateTime.now());
+                record.setActualLeaveAt(timeProvider.getNow());
             }
             // 仅无超时时自动结清；有超时的保留 paid=false，等超时费缴清
             if (record.getOvertimeMinutes() == null || record.getOvertimeMinutes() == 0) {

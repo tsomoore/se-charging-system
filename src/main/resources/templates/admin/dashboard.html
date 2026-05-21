@@ -15,7 +15,7 @@
             管理员：<strong th:text="${user.name}"></strong>
         </span>
         <!-- ⚡ 充电站全局启停 -->
-        <form th:action="@{/admin/station/toggle}" method="post"
+        <form th:action="@{/admin/manage-charge-station}" method="post"
               style="display:inline-block;margin-left:12px;">
             <button type="submit" class="btn"
                     th:classappend="${stationEnabled} ? 'btn-success' : 'btn-danger'"

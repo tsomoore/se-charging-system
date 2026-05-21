@@ -214,8 +214,8 @@ public class AdminController {
     }
 
     /** 切换充电站全局启停 */
-    @PostMapping("/station/toggle")
-    public String toggleStation(RedirectAttributes ra) {
+    @PostMapping("/manage-charge-station")
+    public String manageChargeStation(RedirectAttributes ra) {
         ChargingConfig config = configService.get();
         config.setStationEnabled(!config.isStationEnabled());
         configService.save(config);
@@ -226,7 +226,7 @@ public class AdminController {
 
     /** 查看账单 */
     @GetMapping("/bills")
-    public String viewBills(Model model) {
+    public String createBill(Model model) {
         model.addAttribute("unpaidBills", billingService.findUnpaid());
         model.addAttribute("paidBills", billingService.findPaid());
         return "admin/bills";

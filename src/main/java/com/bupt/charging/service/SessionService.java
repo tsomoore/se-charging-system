@@ -193,7 +193,7 @@ public class SessionService {
         pileService.markAvailable(session.getPile().getId());
 
         // 生成账单
-        Bill bill = billingService.returnBill(session);
+        Bill bill = billingService.createBill(session);
 
         // 生成详单（正常结束）
         detailService.generateDetail(session, bill, ChargingDetail.DetailEndType.NORMAL);
@@ -248,7 +248,7 @@ public class SessionService {
         session.getRequest().setStatus(RequestStatus.COMPLETED);
 
         // 生成账单（按实际充电量计费）
-        Bill bill = billingService.returnBill(session);
+        Bill bill = billingService.createBill(session);
 
         // 生成详单（故障终止）
         detailService.generateDetail(session, bill, ChargingDetail.DetailEndType.FAULT);
@@ -295,7 +295,7 @@ public class SessionService {
         session.getRequest().setStatus(RequestStatus.COMPLETED);
 
         pileService.markAvailable(session.getPile().getId());
-        Bill bill = billingService.returnBill(session);
+        Bill bill = billingService.createBill(session);
         detailService.generateDetail(session, bill, ChargingDetail.DetailEndType.USER_END);
         schedulingService.triggerNextAssignment(session.getPile());
 

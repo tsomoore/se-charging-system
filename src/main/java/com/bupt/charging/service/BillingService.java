@@ -64,7 +64,7 @@ public class BillingService {
     private static final double OVERTIME_FEE_PER_MINUTE = 0.5;
 
     /** 为充电会话生成账单 */
-    public Bill returnBill(ChargingSession session) {
+    public Bill createBill(ChargingSession session) {
         // 快速路径：已有账单则直接返回
         Optional<Bill> existing = billRepository.findBySessionId(session.getId());
         if (existing.isPresent()) {

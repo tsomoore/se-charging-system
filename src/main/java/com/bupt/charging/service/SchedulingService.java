@@ -420,7 +420,8 @@ public class SchedulingService {
         // 2. 该桩队列中所有等待车的预估充电时间
         List<PileQueue> pileQueue = queueService.getPileQueue(pile.getId());
         for (PileQueue pq : pileQueue) {
-            waitTime += estimateChargeMinutes(pile.getType());
+            ChargingRequest r = pq.getRequest();
+            waitTime += estimateChargeMinutes(pile.getType(), r != null ? r.getRequestedKwh() : null);
         }
 
         return waitTime;
@@ -428,7 +429,15 @@ public class SchedulingService {
 
     /** 估算单次充电时长（分钟） */
     private double estimateChargeMinutes(PileType type) {
-        return type == PileType.FAST ? 60.0 : 180.0;
+        double defaultKwh = type == PileType.FAST ? 60.0 : 30.0;
+        double power = type == PileType.FAST ? 30.0 : 10.0;
+        return defaultKwh / power * 60;
+    }
+
+    private double estimateChargeMinutes(PileType type, Double kwh) {
+        double effectiveKwh = kwh != null ? kwh : (type == PileType.FAST ? 60.0 : 30.0);
+        double power = type == PileType.FAST ? 30.0 : 10.0;
+        return effectiveKwh / power * 60;
     }
 
     // ==================== 辅助 ====================

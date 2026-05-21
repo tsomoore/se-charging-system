@@ -51,11 +51,12 @@ public class OwnerController {
     @PostMapping("/requests")
     public String submitRequest(@RequestParam Long vehicleId,
                                 @RequestParam PileType pileType,
+                                @RequestParam(required = false) Double requestedKwh,
                                 Principal principal,
                                 RedirectAttributes ra) {
         User user = userService.findByUsername(principal.getName()).orElseThrow();
         try {
-            ChargingRequest req = requestService.submitRequest(user, vehicleId, pileType, null);
+            ChargingRequest req = requestService.submitRequest(user, vehicleId, pileType, requestedKwh);
             schedulingService.processNewRequest(req);
             ra.addFlashAttribute("success", "请求已提交：" + req.getRequestNumber());
         } catch (Exception e) {

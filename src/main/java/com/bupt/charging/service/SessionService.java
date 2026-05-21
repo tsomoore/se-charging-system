@@ -55,10 +55,17 @@ public class SessionService {
     }
 
     @Value("${charging.fast-charge-rate:1.0}")
-    private double fastChargeRate;
+    private double fastChargeRate;  // deprecated, kept for config compatibility
 
     @Value("${charging.slow-charge-rate:0.33}")
-    private double slowChargeRate;
+    private double slowChargeRate;  // deprecated, kept for config compatibility
+
+    private static final double FAST_POWER_KW = 30.0;
+    private static final double SLOW_POWER_KW = 10.0;
+
+    private static double powerKw(PileType type) {
+        return type == PileType.FAST ? FAST_POWER_KW : SLOW_POWER_KW;
+    }
 
     /** 开始充电：创建会话 */
     public ChargingSession startSession(ChargingRequest request, ChargingPile pile) {
@@ -69,10 +76,10 @@ public class SessionService {
         session.setVehicle(request.getVehicle());
         session.setStartTime(timeProvider.getNow());
 
-        // 估算结束时间：假设满电需充约 60 kWh
-        // 快充倍率 1.0（约 60 min），慢充倍率 0.33（约 180 min）
-        double rate = pile.getType() == PileType.FAST ? fastChargeRate : slowChargeRate;
-        int estimatedMinutes = (int) (60.0 / rate);
+        double power = powerKw(pile.getType());
+        Double kwh = request.getRequestedKwh();
+        double effectiveKwh = kwh != null ? kwh : (pile.getType() == PileType.FAST ? 60.0 : 30.0);
+        int estimatedMinutes = (int) Math.ceil(effectiveKwh / power * 60);
         session.setEstimatedEndTime(timeProvider.getNow().plusMinutes(estimatedMinutes));
 
         session.setStatus(SessionStatus.CHARGING);
@@ -112,9 +119,10 @@ public class SessionService {
         session.setVehicle(request.getVehicle());
         session.setStartTime(timeProvider.getNow());
 
-        // 估算结束时间
-        double rate = pile.getType() == PileType.FAST ? fastChargeRate : slowChargeRate;
-        int estimatedMinutes = (int) (60.0 / rate);
+        double power = powerKw(pile.getType());
+        Double kwh = request.getRequestedKwh();
+        double effectiveKwh = kwh != null ? kwh : (pile.getType() == PileType.FAST ? 60.0 : 30.0);
+        int estimatedMinutes = (int) Math.ceil(effectiveKwh / power * 60);
         session.setEstimatedEndTime(timeProvider.getNow().plusMinutes(estimatedMinutes));
 
         session.setStatus(SessionStatus.CHARGING);
@@ -155,8 +163,9 @@ public class SessionService {
         session.setActualDurationMinutes((int) minutes);
 
         // 估算消耗电量（简化：按时间和倍率反推）
-        double rate = session.getPile().getType() == PileType.FAST ? fastChargeRate : slowChargeRate;
-        session.setEnergyConsumed(Math.round(minutes * rate * 100.0) / 100.0);
+        double power = powerKw(session.getPile().getType());
+        double energy = minutes / 60.0 * power;
+        session.setEnergyConsumed(Math.round(energy * 100.0) / 100.0);
 
         sessionRepository.save(session);
 
@@ -212,8 +221,9 @@ public class SessionService {
         long minutes = java.time.Duration.between(session.getStartTime(), session.getEndTime()).toMinutes();
         session.setActualDurationMinutes((int) minutes);
 
-        double rate = session.getPile().getType() == PileType.FAST ? fastChargeRate : slowChargeRate;
-        session.setEnergyConsumed(Math.round(minutes * rate * 100.0) / 100.0);
+        double power = powerKw(session.getPile().getType());
+        double energy = minutes / 60.0 * power;
+        session.setEnergyConsumed(Math.round(energy * 100.0) / 100.0);
 
         sessionRepository.save(session);
 
@@ -258,8 +268,9 @@ public class SessionService {
         long minutes = java.time.Duration.between(session.getStartTime(), session.getEndTime()).toMinutes();
         session.setActualDurationMinutes((int) minutes);
 
-        double rate = session.getPile().getType() == PileType.FAST ? fastChargeRate : slowChargeRate;
-        session.setEnergyConsumed(Math.round(minutes * rate * 100.0) / 100.0);
+        double power = powerKw(session.getPile().getType());
+        double energy = minutes / 60.0 * power;
+        session.setEnergyConsumed(Math.round(energy * 100.0) / 100.0);
 
         sessionRepository.save(session);
 

@@ -5,24 +5,21 @@ import com.bupt.charging.config.WebSocketPushService;
 import com.bupt.charging.entity.ChargingRequest;
 import com.bupt.charging.entity.RequestStatus;
 import com.bupt.charging.repository.ChargingRequestRepository;
-import com.bupt.charging.service.ConfigService;
-import com.bupt.charging.service.PileService;
-import com.bupt.charging.service.SchedulingService;
+import com.bupt.charging.service.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
+import javax.annotation.PostConstruct;
+import javax.annotation.PreDestroy;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
-/**
- * UC_05 到场时限定时任务
- * 每30秒扫描状态为 IN_PROGRESS 但尚未创建会话（session == null）的请求，
- * 若 calledAt 超过时限 → 标记为 TIMEOUT → 释放桩 → 触发下一位调度。
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -31,25 +28,59 @@ public class ArrivalTimeoutTask {
     private final ChargingRequestRepository requestRepository;
     private final PileService pileService;
     private final SchedulingService schedulingService;
+    private final SessionService sessionService;
     private final WebSocketPushService pushService;
     private final ConfigService configService;
     private final TimeProvider timeProvider;
+    private final TransactionTemplate transactionTemplate;
 
-    @Scheduled(fixedRate = 30_000)
-    @Transactional
-    public void checkArrivalTimeouts() {
+    private ScheduledExecutorService executor;
+
+    @PostConstruct
+    public void startChecker() {
+        executor = Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "arrival-checker");
+            t.setDaemon(true);
+            return t;
+        });
+        executor.scheduleAtFixedRate(this::doCheck, 3, 15, TimeUnit.SECONDS);
+        log.info("到场检查器已启动（每15秒）");
+    }
+
+    @PreDestroy
+    public void stopChecker() {
+        if (executor != null) {
+            executor.shutdownNow();
+        }
+    }
+
+    private void doCheck() {
+        try {
+            transactionTemplate.executeWithoutResult(status -> checkArrivals());
+        } catch (Exception e) {
+            log.error("到场检查异常: {}", e.getMessage(), e);
+        }
+    }
+
+    private void checkArrivals() {
         int deadlineMinutes = configService.get().getArrivalDeadlineMinutes();
         List<ChargingRequest> inProgress = requestRepository.findByStatus(RequestStatus.IN_PROGRESS);
         LocalDateTime now = timeProvider.getNow();
 
         for (ChargingRequest req : inProgress) {
-            // 仅处理"等待到场"的请求（session 尚未创建）
-            if (req.getSession() != null) {
+            if (req.getCalledAt() == null) continue;
+
+            if (req.getSession() == null && req.getAssignedPile() != null) {
+                sessionService.startSession(req, req.getAssignedPile());
+                log.info("车辆 {} 自动到场，会话开始：桩 {}",
+                        req.getVehicle().getPlateNumber(),
+                        req.getAssignedPile().getPileNumber());
+                pushService.pushAllPiles(pileService.listAll());
                 continue;
             }
-            if (req.getCalledAt() == null) {
-                continue;
-            }
+
+            if (req.getSession() != null) continue;
+
             long waited = Duration.between(req.getCalledAt(), now).toMinutes();
             if (waited >= deadlineMinutes) {
                 log.warn("请求 {} 到场超时（等待 {} 分钟，时限 {} 分钟），释放桩 {}",
@@ -59,14 +90,10 @@ public class ArrivalTimeoutTask {
                 req.setStatus(RequestStatus.TIMEOUT);
                 requestRepository.save(req);
 
-                // 释放充电桩
                 if (req.getAssignedPile() != null) {
                     pileService.markAvailable(req.getAssignedPile().getId());
-                    // 通知下一个排队者
                     schedulingService.triggerNextAssignment(req.getAssignedPile());
                 }
-
-                // WebSocket 推送
                 try {
                     pushService.pushAllPiles(pileService.listAll());
                 } catch (Exception e) {

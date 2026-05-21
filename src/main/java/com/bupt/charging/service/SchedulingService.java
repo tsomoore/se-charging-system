@@ -88,7 +88,6 @@ public class SchedulingService {
                 req.setCalledAt(timeProvider.getNow());
                 req.setStatus(RequestStatus.IN_PROGRESS);
                 requestRepository.save(req);
-                sessionService.startSession(req, freedPile);
                 log.info("桩 {} 从自身队列调度请求 {}", freedPile.getPileNumber(), req.getRequestNumber());
                 pushState(freedPile);
                 return;
@@ -167,7 +166,6 @@ public class SchedulingService {
                 firstCar.setCalledAt(timeProvider.getNow());
                 firstCar.setStatus(RequestStatus.IN_PROGRESS);
                 requestRepository.save(firstCar);
-                sessionService.startSession(firstCar, bestPile);
                 log.info("桩 {} 空闲，通知车主到场：请求 {}", bestPile.getPileNumber(),
                         firstCar.getRequestNumber());
             }
@@ -230,7 +228,6 @@ public class SchedulingService {
                 bestReq.setCalledAt(timeProvider.getNow());
                 bestReq.setStatus(RequestStatus.IN_PROGRESS);
                 requestRepository.save(bestReq);
-                sessionService.startSession(bestReq, bestPile);
                 log.info("§8a 批量调度：请求 {} → 桩 {}（充电 {}min）",
                         bestReq.getRequestNumber(), bestPile.getPileNumber(), String.format("%.1f", bestTotal));
             }
@@ -320,7 +317,6 @@ public class SchedulingService {
                     req.setCalledAt(timeProvider.getNow());
                     req.setStatus(RequestStatus.IN_PROGRESS);
                     requestRepository.save(req);
-                    sessionService.startSession(req, pile);
                     assigned++;
                     log.info("§8b 分配：请求 {} ({}kWh) → 桩 {}（充电 {}min）",
                             req.getRequestNumber(),
@@ -394,7 +390,6 @@ public class SchedulingService {
                     firstCar.setCalledAt(timeProvider.getNow());
                     firstCar.setStatus(RequestStatus.IN_PROGRESS);
                     requestRepository.save(firstCar);
-                    sessionService.startSession(firstCar, bestPile);
                     log.info("批量调度→直接充电：请求 {} 在桩 {} 开始充电", firstCar.getRequestNumber(), bestPile.getPileNumber());
                 }
             }

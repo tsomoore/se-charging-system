@@ -266,19 +266,7 @@
                     </th:block>
                 </div>
 
-                <!-- UC_05 我已到场按钮：状态 IN_PROGRESS 且尚未创建会话 -->
-                <div th:if="${r.status.name() == 'IN_PROGRESS' and r.session == null}" class="btn-group" style="margin-top:8px;">
-                    <form th:action="@{/owner/arrive/{id}(id=${r.id})}" method="post">
-                        <button type="submit" class="btn btn-success btn-sm">
-                            <i data-lucide="map-pin" style="width:0.75rem;height:0.75rem;"></i>
-                            我已到场
-                        </button>
-                    </form>
-                </div>
-            </div>
-        </div>
-
-        <!-- 进行中的会话 -->
+                <!-- 进行中的会话 -->
         <div class="card" style="margin-top:var(--space-4);padding:var(--space-5);">
             <h2>
                 <i data-lucide="battery-charging"></i>
@@ -307,7 +295,8 @@
                     <span>
                         开始：<span th:text="${#temporals.format(s.startTime, 'HH:mm:ss')}">00:00</span>
                     </span>
-                    <span class="countdown" th:attr="data-end=${s.estimatedEndTime}" style="margin-left:8px; color: var(--orange-500); font-weight:600;">--:--</span>
+                    <span class="countdown" th:attr="data-end=${s.estimatedEndTime}" style="margin-left:8px; color: var(--orange-500); font-weight:600;"
+                          th:text="${s.estimatedEndTime != null ? #temporals.format(s.estimatedEndTime, 'HH:mm') + ' 预计结束' : '--:--'}">--:--</span>
                     <span th:if="${s.reason != null and s.reason != ''}" style="margin-left:6px; font-size:0.75rem; color: var(--red-600);" th:text="${s.reason}"></span>
                 </div>
                 <div class="meta-row" th:if="${s.estimatedEndTime}" style="margin-top:2px;">
@@ -428,23 +417,6 @@ ChargingWS.subscribeOwner(
     },
     function(bills) { /* bills update */ }
 );
-</script>
-<!-- 倒计时：实时计算 CHARGING 会话剩余时间 -->
-<script>
-(function() {
-    function tick() {
-        var now = Date.now();
-        document.querySelectorAll('.countdown').forEach(function(el) {
-            var end = el.getAttribute('data-end');
-            if (!end) return;
-            var diff = Math.floor((new Date(end).getTime() - now) / 1000);
-            if (diff <= 0) { el.textContent = '已结束'; return; }
-            var m = Math.floor(diff / 60), s = diff % 60;
-            el.textContent = String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
-        });
-    }
-    tick(); setInterval(tick, 1000);
-})();
 </script>
 </body>
 </html>

@@ -44,6 +44,7 @@ public class OwnerController {
         model.addAttribute("bills", billingService.queryBillInfoByOwner(user.getId()));
         model.addAttribute("fastQueueSize", queueService.getQueueSize(PileType.FAST));
         model.addAttribute("slowQueueSize", queueService.getQueueSize(PileType.SLOW));
+        model.addAttribute("piles", pileService.listAll());
         return "owner/dashboard";
     }
 
@@ -192,8 +193,11 @@ public class OwnerController {
     @GetMapping("/queue")
     public String viewQueue(Principal principal, Model model) {
         User user = userService.findByUsername(principal.getName()).orElseThrow();
+        model.addAttribute("user", user);
         model.addAttribute("fastQueue", queueService.getQueue(PileType.FAST));
         model.addAttribute("slowQueue", queueService.getQueue(PileType.SLOW));
+        model.addAttribute("piles", pileService.listAll());
+        model.addAttribute("activeSessions", sessionService.findAllCharging());
         // 查找用户当前排队请求的类型
         requestService.findBySubmitter(user.getId()).stream()
             .filter(r -> r.getStatus() == com.bupt.charging.entity.RequestStatus.QUEUED)

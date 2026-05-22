@@ -67,6 +67,16 @@
                 <i data-lucide="list-ordered" style="width:1rem;height:1rem;"></i>
                 排队管理
             </a>
+            <a th:href="@{/admin/pile-queues}"
+               th:classappend="${active == 'pile-queues' ? 'active' : ''}">
+                <i data-lucide="git-branch" style="width:1rem;height:1rem;"></i>
+                桩队列
+            </a>
+            <a th:href="@{/admin/sessions}"
+               th:classappend="${active == 'sessions' ? 'active' : ''}">
+                <i data-lucide="battery-charging" style="width:1rem;height:1rem;"></i>
+                活跃会话
+            </a>
             <a th:href="@{/admin/bills}"
                th:classappend="${active == 'bills' ? 'active' : ''}">
                 <i data-lucide="receipt" style="width:1rem;height:1rem;"></i>

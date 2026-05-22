@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/header :: head('活跃会话')"></head>
+<body>
+<div th:replace="fragments/header :: navbar('sessions')"></div>
+
+<div class="container">
+    <div class="page-header">
+        <h1>
+            <i data-lucide="battery-charging"></i>
+            活跃充电会话
+        </h1>
+        <span class="hint" id="update-time">加载中...</span>
+    </div>
+
+    <div id="sessions-table">
+        <div class="empty-state">
+            <i data-lucide="loader" class="spin"></i>
+            <p>加载中...</p>
+        </div>
+    </div>
+</div>
+
+<script>
+const POLL_INTERVAL = 5000;
+
+function electricityPrice(hour) {
+    if ((hour >= 10 && hour < 15) || (hour >= 18 && hour < 21)) return 1.0;
+    if ((hour >= 7 && hour < 10) || (hour >= 15 && hour < 18) || (hour >= 21 && hour < 23)) return 0.7;
+    return 0.4;
+}
+const SERVICE_FEE = 0.8;
+
+function refresh() {
+    fetch('/api/sessions/active')
+        .then(r => r.json())
+        .then(sessions => {
+            const now = new Date();
+            document.getElementById('update-time').textContent = '更新: ' + now.toLocaleTimeString();
+
+            if (!sessions || sessions.length === 0) {
+                document.getElementById('sessions-table').innerHTML = `
+                    <div class="empty-state">
+                        <i data-lucide="clipboard-list"></i>
+                        <p>当前无活跃充电会话</p>
+                    </div>`;
+                lucide.createIcons();
+                return;
+            }
+
+            let rows = sessions.map(s => {
+                const pile = s.pile || {};
+                const vehicle = s.vehicle || {};
+                const startTime = s.startTime ? new Date(s.startTime) : null;
+                const elapsed = startTime ? Math.max(0, (now - startTime) / 1000) : 0;
+                const minutes = elapsed / 60;
+                const powerKW = pile.type === 'FAST' ? 30 : 10;
+                const targetKwh = s.request ? s.request.requestedKwh : null;
+                let energy = minutes / 60 * powerKW;
+                if (targetKwh && energy > targetKwh) energy = targetKwh;
+                const rate = electricityPrice(now.getHours());
+                const cost = energy * (rate + SERVICE_FEE);
+                const estEnd = s.estimatedEndTime ? new Date(s.estimatedEndTime) : null;
+                const estEndStr = estEnd ? estEnd.toLocaleTimeString() : '-';
+
+                return `<tr>
+                    <td><span class="text-mono">${s.sessionNumber || '-'}</span></td>
+                    <td><span class="badge ${pile.type === 'FAST' ? 'badge-warning' : 'badge-info'}">${pile.pileNumber || '?'}</span></td>
+                    <td><strong>${vehicle.plateNumber || '?'}</strong></td>
+                    <td class="text-right">${energy.toFixed(2)} kWh</td>
+                    <td class="text-right">¥${cost.toFixed(2)}</td>
+                    <td>${startTime ? startTime.toLocaleTimeString() : '-'}</td>
+                    <td>${estEndStr}</td>
+                    <td>${Math.floor(minutes)} 分钟</td>
+                    <td>
+                        <span class="badge badge-success">${s.status || '?'}</span>
+                    </td>
+                </tr>`;
+            }).join('');
+
+            document.getElementById('sessions-table').innerHTML = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th>会话编号</th>
+                            <th>充电桩</th>
+                            <th>车辆</th>
+                            <th>已充电量</th>
+                            <th>当前费用</th>
+                            <th>开始时间</th>
+                            <th>预计结束</th>
+                            <th>已充时长</th>
+                            <th>状态</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rows}</tbody>
+                </table>
+                <div class="hint" style="text-align:right;margin-top:8px;">
+                    共 <strong>${sessions.length}</strong> 个活跃会话
+                    &nbsp;|&nbsp; 快充 30kW · 慢充 10kW
+                    &nbsp;|&nbsp; 服务费 ¥0.80/度
+                </div>`;
+            lucide.createIcons();
+        })
+        .catch(e => {
+            document.getElementById('sessions-table').innerHTML = `
+                <div class="alert alert-error">
+                    <i data-lucide="alert-triangle"></i>
+                    <span>加载失败: ${e.message}</span>
+                </div>`;
+            lucide.createIcons();
+        });
+}
+
+refresh();
+setInterval(refresh, POLL_INTERVAL);
+lucide.createIcons();
+</script>
+</body>
+</html>

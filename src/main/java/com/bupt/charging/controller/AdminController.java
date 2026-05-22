@@ -51,6 +51,18 @@ public class AdminController {
         return "admin/dashboard";
     }
 
+    /** 活跃会话实时视图 — 使用 /api/sessions/active */
+    @GetMapping("/sessions")
+    public String sessions() {
+        return "admin/sessions";
+    }
+
+    /** 桩队列总览 — 使用 /api/queue/piles */
+    @GetMapping("/pile-queues")
+    public String pileQueues() {
+        return "admin/pile-queues";
+    }
+
     /** 调度请求 (scheduleRequest) — 手动触发调度 */
     @PostMapping("/schedule-request")
     public String scheduleRequest(RedirectAttributes ra) {

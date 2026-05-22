@@ -147,7 +147,9 @@ def snapshot(who="admin"):
             if pid:
                 session_by_pile[pid] = s
 
-    lines = []
+    parts = []
+    wait_parts = []
+
     if isinstance(piles, list):
         for p in piles:
             pid = p["id"]
@@ -158,11 +160,13 @@ def snapshot(who="admin"):
                 s = session_by_pile[pid]
                 plate = s.get("vehicle", {}).get("plateNumber", "?")
                 energy, cost = compute_energy_cost(s, pt, sim_dt)
-                lines.append(f"({plate},{energy:.2f},{cost:.2f})")
+                parts.append(f"{pn}=({plate},{energy:.2f},{cost:.2f})")
             elif st == "FAULT":
-                lines.append(f"{pn}:故障")
+                parts.append(f"{pn}=故障")
             elif st == "OCCUPIED":
-                lines.append(f"({pn})")
+                parts.append(f"{pn}=(?,?,?)")
+            else:
+                parts.append(f"{pn}=空闲")
             pq = pile_queues.get(pn, []) if isinstance(pile_queues, dict) else []
             if isinstance(pq, list):
                 for item in pq:
@@ -171,9 +175,8 @@ def snapshot(who="admin"):
                     req_kwh = req.get("requestedKwh", 0)
                     req_pt = "F" if pt == "FAST" else "T"
                     if req_plate != "?":
-                        lines.append(f"  [{req_plate},{req_pt},{req_kwh}]")
+                        parts.append(f"{pn}Q=[{req_plate},{req_pt},{req_kwh}]")
 
-    q_parts = []
     if isinstance(queue, dict):
         for qtype in ("fastQueue", "slowQueue"):
             q = queue.get(qtype, [])
@@ -182,11 +185,12 @@ def snapshot(who="admin"):
                     q_plate = item.get("vehicle", {}).get("plateNumber", "?")
                     q_pt = "F" if qtype == "fastQueue" else "T"
                     q_kwh = item.get("requestedKwh", 0)
-                    q_parts.append(f"({q_plate},{q_pt},{q_kwh})")
+                    if q_plate != "?":
+                        wait_parts.append(f"({q_plate},{q_pt},{q_kwh})")
 
-    result = " ".join(lines)
-    if q_parts:
-        result += " | 等候区:" + " ".join(q_parts)
+    result = " | ".join(parts)
+    if wait_parts:
+        result += " || 等候区:" + " ".join(wait_parts)
     return result
 
 
@@ -313,18 +317,23 @@ def execute_events(vmap):
             if not rid:
                 log(f"  {target}: no requestId to modify")
                 continue
-            if mode == "O":
-                pass
+            vid = vmap.get(target)
+            if not vid:
+                log(f"  {target}: no vehicleId")
+                continue
+            nt = "FAST" if mode == "F" else "SLOW"
+            # Cancel current (end charging if active, dequeue if waiting)
+            cr = post_form(target.lower(), f"/api/requests/{rid}/cancel", {})
+            log(f"  {target} cancel #{rid}: {json.dumps(cr, ensure_ascii=False)[:120]}")
+            # Re-submit with new parameters
+            sr = post_form(target.lower(), "/api/requests", {
+                "vehicleId": str(vid), "pileType": nt, "requestedKwh": str(val)
+            })
+            if "requestId" in sr:
+                req_map[target] = sr["requestId"]
+                log(f"  {target} re-submit {nt} {val}kWh → req={sr['requestId']} #{sr.get('requestNumber','?')}")
             else:
-                nt = "FAST" if mode == "F" else "SLOW"
-                try:
-                    r = post_form(target.lower(), f"/api/requests/{rid}/modify-mode", {"newType": nt})
-                    log(f"  {target} modify-mode #{rid} → {nt}: {json.dumps(r, ensure_ascii=False)[:120]}")
-                except Exception:
-                    log(f"  {target} modify-mode failed (may be IN_PROGRESS)")
-            if val > 0 and val != -1:
-                r2 = post_form(target.lower(), f"/api/requests/{rid}/modify-kwh", {"newKwh": str(val)})
-                log(f"  {target} modify-kwh #{rid} → {val}: {json.dumps(r2, ensure_ascii=False)[:120]}")
+                log(f"  {target} re-submit FAILED: {json.dumps(sr, ensure_ascii=False)[:120]}")
 
         elif etype == "B":
             pid = PILE_ID.get(target, 1)
@@ -345,6 +354,15 @@ def execute_events(vmap):
 
 if __name__ == "__main__":
     skip = "--skip-setup" in sys.argv
+    os.makedirs(COOKIE_DIR, exist_ok=True)
+
+    # Wait for server + login admin
+    for _ in range(60):
+        login("admin")
+        r = get_json("admin", "/api/time/now")
+        if r.get("time"):
+            break
+        time.sleep(2)
 
     log("=" * 40)
     log("  充电站验收测试  1:10  6:00-11:00")

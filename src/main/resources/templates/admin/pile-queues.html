@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/header :: head('桩队列总览')"></head>
+<body>
+<div th:replace="fragments/header :: navbar('pile-queues')"></div>
+
+<div class="container">
+    <div class="page-header">
+        <h1>
+            <i data-lucide="list-ordered"></i>
+            充电桩队列总览
+        </h1>
+        <span class="hint" id="update-time">加载中...</span>
+    </div>
+
+    <div id="pile-queues-grid">
+        <div class="empty-state">
+            <i data-lucide="loader" class="spin"></i>
+            <p>加载中...</p>
+        </div>
+    </div>
+</div>
+
+<script>
+const POLL_INTERVAL = 5000;
+
+function statusBadge(status) {
+    const map = {
+        AVAILABLE: 'badge-success',
+        OCCUPIED: 'badge-warning',
+        FAULT: 'badge-danger',
+        OFFLINE: 'badge-secondary'
+    };
+    return map[status] || 'badge-secondary';
+}
+
+function statusLabel(status) {
+    const map = {
+        AVAILABLE: '空闲',
+        OCCUPIED: '使用中',
+        FAULT: '故障',
+        OFFLINE: '离线'
+    };
+    return map[status] || status;
+}
+
+function refresh() {
+    Promise.all([
+        fetch('/api/piles').then(r => r.json()),
+        fetch('/api/sessions/active').then(r => r.json()),
+        fetch('/api/queue/piles').then(r => r.json())
+    ]).then(([piles, sessions, pileQueues]) => {
+        const now = new Date();
+        document.getElementById('update-time').textContent = '更新: ' + now.toLocaleTimeString();
+
+        // Build session lookup by pileId
+        const sessionByPile = {};
+        (sessions || []).forEach(s => {
+            if (s.pile && s.pile.id) sessionByPile[s.pile.id] = s;
+        });
+
+        const cards = (piles || []).map(p => {
+            const pn = p.pileNumber;
+            const isFast = p.type === 'FAST';
+            const icon = isFast ? 'zap' : 'turtle';
+            const color = isFast ? 'var(--fast-color)' : 'var(--slow-color)';
+            const session = sessionByPile[p.id];
+            const pq = pileQueues[pn] || [];
+
+            let chargingInfo = '';
+            if (session && session.vehicle) {
+                const vehicle = session.vehicle;
+                const minutes = session.startTime ? Math.max(0, (now - new Date(session.startTime)) / 60000) : 0;
+                const powerKW = isFast ? 30 : 10;
+                const targetKwh = session.request ? session.request.requestedKwh : null;
+                let energy = minutes / 60 * powerKW;
+                if (targetKwh && energy > targetKwh) energy = targetKwh;
+                chargingInfo = `<div style="margin:8px 0;padding:8px;background:var(--gray-50);border-radius:6px;">
+                    <strong style="font-size:1.1rem;">${vehicle.plateNumber}</strong>
+                    <div style="font-size:0.85rem;color:var(--text-secondary);">
+                        已充 ${energy.toFixed(2)} kWh · ${Math.floor(minutes)} 分钟
+                    </div>
+                </div>`;
+            }
+
+            let queueHtml = '';
+            if (pq.length > 0) {
+                queueHtml = '<div style="margin-top:6px;font-size:0.8rem;">';
+                pq.forEach(item => {
+                    const req = item.request || {};
+                    const v = req.vehicle || {};
+                    queueHtml += `<div style="padding:3px 6px;background:var(--gray-100);border-radius:4px;margin:2px 0;">
+                        #${item.position} ${v.plateNumber || '?'} ${req.requestedKwh || 0}kWh
+                    </div>`;
+                });
+                queueHtml += '</div>';
+            } else if (p.status === 'OCCUPIED' && !session) {
+                queueHtml = '<div style="font-size:0.8rem;color:var(--text-secondary);">占用中，等待数据</div>';
+            }
+
+            return `<div class="card" style="padding:var(--space-4);">
+                <h3 style="margin:0 0 8px 0;display:flex;align-items:center;gap:8px;">
+                    <i data-lucide="${icon}" style="color:${color};width:1.2rem;height:1.2rem;"></i>
+                    <span>${pn}</span>
+                    <span class="badge ${statusBadge(p.status)}">${statusLabel(p.status)}</span>
+                </h3>
+                ${chargingInfo}
+                ${queueHtml}
+            </div>`;
+        }).join('');
+
+        document.getElementById('pile-queues-grid').innerHTML = `
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:var(--space-4);">
+                ${cards}
+            </div>
+            <div class="hint" style="text-align:right;margin-top:8px;">
+                共 <strong>${piles.length}</strong> 个充电桩
+                &nbsp;|&nbsp; 使用中: ${piles.filter(p => p.status === 'OCCUPIED').length}
+                &nbsp;|&nbsp; 空闲: ${piles.filter(p => p.status === 'AVAILABLE').length}
+                &nbsp;|&nbsp; 故障: ${piles.filter(p => p.status === 'FAULT').length}
+            </div>`;
+        lucide.createIcons();
+    }).catch(e => {
+        document.getElementById('pile-queues-grid').innerHTML = `
+            <div class="alert alert-error">
+                <i data-lucide="alert-triangle"></i>
+                <span>加载失败: ${e.message}</span>
+            </div>`;
+        lucide.createIcons();
+    });
+}
+
+refresh();
+setInterval(refresh, POLL_INTERVAL);
+lucide.createIcons();
+</script>
+</body>
+</html>

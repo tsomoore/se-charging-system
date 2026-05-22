@@ -138,9 +138,6 @@ public class RequestService {
         }
 
         if (req.getStatus() != RequestStatus.QUEUED) {
-            if (req.getStatus() == RequestStatus.IN_PROGRESS && req.getRequestedPileType() == newType) {
-                return req;
-            }
             throw new IllegalStateException("仅等候区可修改充电模式，当前状态：" + req.getStatus());
         }
 
@@ -165,9 +162,8 @@ public class RequestService {
             throw new IllegalArgumentException("无权修改他人的请求");
         }
 
-        if (req.getStatus() != RequestStatus.QUEUED && req.getStatus() != RequestStatus.ASSIGNED
-                && req.getStatus() != RequestStatus.IN_PROGRESS) {
-            throw new IllegalStateException("仅等候区/充电中可修改充电量，当前状态：" + req.getStatus());
+        if (req.getStatus() != RequestStatus.QUEUED && req.getStatus() != RequestStatus.ASSIGNED) {
+            throw new IllegalStateException("仅等候区/已分配可修改充电量，当前状态：" + req.getStatus());
         }
 
         if (newKwh == null || newKwh <= 0) {

@@ -29,15 +29,15 @@ public class ChargingSession extends BaseEntity {
     private String sessionNumber;
 
     /** 使用的充电桩 */
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "pile_id", nullable = false)
-    @JsonIgnore
+    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler", "sessions"})
     private ChargingPile pile;
 
     /** 关联的充电请求 */
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "request_id", nullable = false, unique = true)
-    @JsonIgnore
+    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler", "session", "vehicle", "submitter", "assignedPile"})
     private ChargingRequest request;
 
     /** 充电车辆 */

@@ -7,6 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.security.Principal;
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -16,6 +17,11 @@ public class ApiSessionController {
 
     private final SessionService sessionService;
     private final UserService userService;
+
+    @GetMapping("/active")
+    public ResponseEntity<?> listActive() {
+        return ResponseEntity.ok(sessionService.findAllCharging());
+    }
 
     @GetMapping("/{id}")
     public ResponseEntity<?> findById(@PathVariable Long id) {

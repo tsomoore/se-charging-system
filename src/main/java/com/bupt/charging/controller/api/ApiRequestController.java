@@ -55,6 +55,17 @@ public class ApiRequestController {
         }
     }
 
+    @PostMapping("/{id}/modify-kwh")
+    public ResponseEntity<?> modifyKwh(@PathVariable Long id, @RequestParam Double newKwh, Principal principal) {
+        User user = userService.findByUsername(principal.getName()).orElseThrow();
+        try {
+            ChargingRequest req = requestService.modifyRequestedKwh(id, user, newKwh);
+            return ResponseEntity.ok(Map.of("requestId", req.getId(), "requestedKwh", req.getRequestedKwh()));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
     @PostMapping("/{id}/end")
     public ResponseEntity<?> endCharging(@PathVariable Long id, Principal principal) {
         User user = userService.findByUsername(principal.getName()).orElseThrow();

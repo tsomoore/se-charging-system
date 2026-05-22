@@ -98,12 +98,16 @@ public class RequestService {
         if (!req.getSubmitter().getId().equals(submitter.getId())) {
             throw new IllegalArgumentException("无权取消他人的请求");
         }
-        // IN_PROGRESS 且已有会话 → 充电中，不可取消
-        if (req.getStatus() == RequestStatus.IN_PROGRESS && req.getSession() != null) {
-            throw new IllegalStateException("请求已进入充电阶段，无法取消");
-        }
         if (req.getStatus() == RequestStatus.COMPLETED) {
             throw new IllegalStateException("请求已完成，无法取消");
+        }
+        if (req.getStatus() == RequestStatus.CANCELLED) {
+            throw new IllegalStateException("请求已取消");
+        }
+
+        // 充电中 → 先结束会话（生成账单、释放桩、触发调度）
+        if (req.getStatus() == RequestStatus.IN_PROGRESS && req.getSession() != null) {
+            sessionService.endCharging(req.getSession().getId(), "用户取消充电");
         }
 
         // 若处于排队中，从队列移除
@@ -134,6 +138,9 @@ public class RequestService {
         }
 
         if (req.getStatus() != RequestStatus.QUEUED) {
+            if (req.getStatus() == RequestStatus.IN_PROGRESS && req.getRequestedPileType() == newType) {
+                return req;
+            }
             throw new IllegalStateException("仅等候区可修改充电模式，当前状态：" + req.getStatus());
         }
 
@@ -158,8 +165,9 @@ public class RequestService {
             throw new IllegalArgumentException("无权修改他人的请求");
         }
 
-        if (req.getStatus() != RequestStatus.QUEUED && req.getStatus() != RequestStatus.ASSIGNED) {
-            throw new IllegalStateException("仅等候区/已分配可修改充电量，当前状态：" + req.getStatus());
+        if (req.getStatus() != RequestStatus.QUEUED && req.getStatus() != RequestStatus.ASSIGNED
+                && req.getStatus() != RequestStatus.IN_PROGRESS) {
+            throw new IllegalStateException("仅等候区/充电中可修改充电量，当前状态：" + req.getStatus());
         }
 
         if (newKwh == null || newKwh <= 0) {

@@ -50,19 +50,19 @@ public class ChargingRequest extends BaseEntity {
     /** 提交请求的车主 */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "submitter_id", nullable = false)
-    @JsonIgnore
+    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler", "password", "vehicles", "chargingRequests", "reportedFaults"})
     private User submitter;
 
     /** 关联的车辆 */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "vehicle_id", nullable = false)
-    @JsonIgnore
+    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler", "owner"})
     private Vehicle vehicle;
 
     /** 被分配到的充电桩（ASSIGNED 之后有值） */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "assigned_pile_id")
-    @JsonIgnore
+    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler", "sessions"})
     private ChargingPile assignedPile;
 
     /** 分配时间 */

@@ -5,6 +5,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import javax.persistence.*;
 import java.time.LocalDateTime;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 /**
  * 桩队列 — 每桩独立队列中的一条记录
@@ -25,6 +26,7 @@ public class PileQueue extends BaseEntity {
     /** 所属充电桩 */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "pile_id", nullable = false)
+    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler", "sessions"})
     private ChargingPile pile;
 
     /** 在该桩队列中的位置（1-based） */
@@ -34,6 +36,7 @@ public class PileQueue extends BaseEntity {
     /** 关联的充电请求 */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "request_id", nullable = false)
+    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler", "session", "submitter"})
     private ChargingRequest request;
 
     /** 进入该桩队列的时间 */

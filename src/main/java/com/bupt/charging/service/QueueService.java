@@ -10,6 +10,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
@@ -33,6 +34,8 @@ public class QueueService {
     private final WebSocketPushService pushService;
     private final ConfigService configService;
     private final TimeProvider timeProvider;
+    private final PileService pileService;
+    private final SessionService sessionService;
 
     // ==================== 共享等候区 ====================
 
@@ -186,19 +189,48 @@ public class QueueService {
 
     /** 预估共享等候区等待时间（分钟） */
     private int estimateSharedWait(PileType type, int position) {
-        int perPosition = type == PileType.FAST ? 5 : 15;
-        return position * perPosition;
+        double powerKw = type == PileType.FAST ? 30.0 : 10.0;
+        List<ChargingRequest> shared = getQueue(type);
+        double totalWait = 0;
+        for (int i = 0; i < position - 1 && i < shared.size(); i++) {
+            double kwh = shared.get(i).getRequestedKwh() != null ? shared.get(i).getRequestedKwh() : 60;
+            totalWait += kwh / powerKw * 60;
+        }
+        return Math.max(1, (int) Math.ceil(totalWait));
     }
 
     /** 预估某桩队列中某位置的等待时间 */
     private int estimatePileWait(Long pileId, int position) {
-        // 简单估算：该桩队列中前面每辆车约需充 60 分钟（快充）或 180 分钟（慢充）
         List<PileQueue> queue = pileQueueRepository.findByPileIdOrderByPositionAsc(pileId);
-        if (queue.isEmpty()) return 0;
+        if (queue.isEmpty() || position <= 0) return 0;
 
         ChargingPile pile = queue.get(0).getPile();
-        int perCar = pile.getType() == PileType.FAST ? 60 : 180;
-        return position * perCar;
+        double powerKw = pile.getType() == PileType.FAST ? 30.0 : 10.0;
+        double totalWait = 0;
+
+        // 当前充电中的车剩余时间
+        ChargingPile p = pileService.findById(pileId).orElse(null);
+        if (p != null && p.getStatus() == PileStatus.OCCUPIED) {
+            var activeSession = sessionService.findActiveByPile(pileId);
+            if (activeSession.isPresent()) {
+                long elapsed = Duration.between(activeSession.get().getStartTime(), timeProvider.getNow()).toMinutes();
+                double chargedKwh = elapsed / 60.0 * powerKw;
+                Double target = activeSession.get().getRequest() != null
+                        ? activeSession.get().getRequest().getRequestedKwh() : null;
+                if (target != null && chargedKwh < target) {
+                    totalWait += (target - chargedKwh) / powerKw * 60;
+                }
+            }
+        }
+
+        // 排队中的每辆车的充电时间
+        for (int i = 0; i < position - 1 && i < queue.size(); i++) {
+            ChargingRequest req = queue.get(i).getRequest();
+            double kwh = req.getRequestedKwh() != null ? req.getRequestedKwh() : 60;
+            totalWait += kwh / powerKw * 60;
+        }
+
+        return Math.max(1, (int) Math.ceil(totalWait));
     }
 
     /** 推送队列状态变更 */

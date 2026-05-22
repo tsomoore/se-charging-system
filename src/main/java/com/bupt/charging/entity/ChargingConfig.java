@@ -28,7 +28,7 @@ public class ChargingConfig extends BaseEntity {
 
     // ── 共享等候区容量 ──
     @Column(nullable = false)
-    private int sharedWaitingCapacity = 20;
+    private int sharedWaitingCapacity = 10;
 
     // ── 排队策略 ──
     @Column(nullable = false)

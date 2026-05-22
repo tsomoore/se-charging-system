@@ -19,12 +19,13 @@
         <span class="hint" style="font-size:11px;color:var(--gray-400);" id="sim-scale"></span>
         <!-- ⚡ 充电站全局启停 -->
         <form th:action="@{/admin/manage-charge-station}" method="post"
-              style="display:inline-block;margin-left:12px;">
+              style="display:inline-block;margin-left:12px;"
+              th:onsubmit="${stationEnabled} ? 'return confirm(\"确认暂停充电站服务？所有新的充电请求将被拒绝。\")' : 'return confirm(\"确认恢复充电站服务？\")'">
             <button type="submit" class="btn"
-                    th:classappend="${stationEnabled} ? 'btn-success' : 'btn-danger'"
+                    th:classappend="${stationEnabled} ? 'btn-danger' : 'btn-success'"
                     style="padding:4px 12px;font-size:13px;">
                 <i data-lucide="power" style="width:14px;height:14px;"></i>
-                <span th:text="${stationEnabled} ? '🟢 充电站运行中' : '🔴 充电站已暂停'">运行中</span>
+                <span th:text="${stationEnabled} ? '🟢 运行中 — 点击暂停' : '🔴 已暂停 — 点击恢复'">运行中</span>
             </button>
         </form>
         <!-- 📋 调度请求 (scheduleRequest) -->

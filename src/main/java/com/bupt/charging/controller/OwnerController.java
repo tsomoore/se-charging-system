@@ -193,16 +193,29 @@ public class OwnerController {
     @GetMapping("/queue")
     public String viewQueue(Principal principal, Model model) {
         User user = userService.findByUsername(principal.getName()).orElseThrow();
+        List<ChargingPile> piles = pileService.listAll();
         model.addAttribute("user", user);
         model.addAttribute("fastQueue", queueService.getQueue(PileType.FAST));
         model.addAttribute("slowQueue", queueService.getQueue(PileType.SLOW));
-        model.addAttribute("piles", pileService.listAll());
+        model.addAttribute("piles", piles);
         model.addAttribute("activeSessions", sessionService.findAllCharging());
-        // 查找用户当前排队请求的类型
+        // Per-pile queues
+        java.util.Map<String, java.util.List<PileQueue>> pileQueues =
+            new java.util.LinkedHashMap<>();
+        for (ChargingPile p : piles) {
+            pileQueues.put(p.getPileNumber(), queueService.getPileQueue(p.getId()));
+        }
+        model.addAttribute("pileQueues", pileQueues);
+        // Find user's own active request for highlighting
         requestService.findBySubmitter(user.getId()).stream()
-            .filter(r -> r.getStatus() == com.bupt.charging.entity.RequestStatus.QUEUED)
+            .filter(r -> r.getStatus() == RequestStatus.QUEUED
+                      || r.getStatus() == RequestStatus.ASSIGNED
+                      || r.getStatus() == RequestStatus.IN_PROGRESS)
             .findFirst()
-            .ifPresent(r -> model.addAttribute("myQueueType", r.getRequestedPileType().name()));
+            .ifPresent(r -> {
+                model.addAttribute("myRequest", r);
+                model.addAttribute("myStatus", r.getStatus().name());
+            });
         return "owner/queue";
     }
 

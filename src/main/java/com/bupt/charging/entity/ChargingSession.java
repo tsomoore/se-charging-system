@@ -81,4 +81,16 @@ public class ChargingSession extends BaseEntity {
     @OneToOne(mappedBy = "session")
     @JsonIgnoreProperties({"session"})
     private ParkingOvertimeRecord overtimeRecord;
+
+    /** 实时电量 (kWh) — 充电中计算，结束时为 energyConsumed */
+    @Transient
+    private Double liveEnergy;
+
+    /** 实时费用 (元) — 充电中计算，结束时为 chargingCost */
+    @Transient
+    private Double liveCost;
+
+    /** 已充电时长 (分钟) */
+    @Transient
+    private Long liveMinutes;
 }

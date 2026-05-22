@@ -70,71 +70,7 @@ def wait_until_sim(target_h, target_m, poll=0.5):
         time.sleep(poll)
 
 
-from datetime import datetime, timedelta
-
-def electricity_price(hour):
-    if 10 <= hour < 15 or 18 <= hour < 21:
-        return 1.0
-    if 7 <= hour < 10 or 15 <= hour < 18 or 21 <= hour < 23:
-        return 0.7
-    return 0.4
-
-SERVICE_FEE = 0.8
-
-def compute_energy_cost(session, pile_type, sim_dt):
-    start_str = session.get("startTime")
-    if not start_str or not sim_dt:
-        return 0.0, 0.0
-    try:
-        start_dt = datetime.fromisoformat(start_str)
-    except (ValueError, TypeError):
-        return 0.0, 0.0
-    elapsed = (sim_dt - start_dt).total_seconds()
-    if elapsed <= 0:
-        return 0.0, 0.0
-    power_kw = 30.0 if pile_type == "FAST" else 10.0
-    target = session.get("request", {}).get("requestedKwh")
-    total_energy = min(elapsed / 3600.0 * power_kw, target if target else float("inf"))
-
-    # Pro-rate cost across electricity rate periods
-    cost = 0.0
-    remaining = total_energy
-    t = start_dt
-    rate_t = start_dt
-
-    while remaining > 0.0001 and t < sim_dt:
-        rate = electricity_price(t.hour) + SERVICE_FEE
-        h = t.hour
-        # Find next rate transition
-        next_h = None
-        for th in [7, 10, 15, 18, 21, 23]:
-            if th > h:
-                next_h = th
-                break
-        if next_h is None:
-            next_h = 24 + 7
-        trans = t.replace(hour=next_h % 24, minute=0, second=0, microsecond=0)
-        if next_h >= 24 or trans <= t:
-            trans += timedelta(days=1)
-        seg_end = min(trans, sim_dt)
-        seg_hours = (seg_end - t).total_seconds() / 3600.0
-        seg_energy = min(seg_hours * power_kw, remaining)
-        cost += seg_energy * rate
-        remaining -= seg_energy
-        t = seg_end
-
-    return total_energy, cost
-
-
 def snapshot(who="admin"):
-    sim_raw = get_json("admin", "/api/time/now")
-    sim_dt = None
-    if isinstance(sim_raw, dict) and sim_raw.get("iso"):
-        try:
-            sim_dt = datetime.fromisoformat(sim_raw["iso"])
-        except (ValueError, TypeError):
-            pass
-
     piles = get_json(who, "/api/piles")
     sessions = get_json(who, "/api/sessions/active")
     queue = get_json(who, "/api/queue")
@@ -159,7 +95,8 @@ def snapshot(who="admin"):
             if st == "OCCUPIED" and pid in session_by_pile:
                 s = session_by_pile[pid]
                 plate = s.get("vehicle", {}).get("plateNumber", "?")
-                energy, cost = compute_energy_cost(s, pt, sim_dt)
+                energy = s.get("liveEnergy", 0) or 0
+                cost = s.get("liveCost", 0) or 0
                 parts.append(f"{pn}=({plate},{energy:.2f},{cost:.2f})")
             elif st == "FAULT":
                 parts.append(f"{pn}=故障")

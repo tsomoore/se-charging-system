@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.Duration;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Optional;
@@ -331,7 +332,52 @@ public class SessionService {
     }
 
     public List<ChargingSession> findAllCharging() {
-        return sessionRepository.findByStatus(SessionStatus.CHARGING);
+        List<ChargingSession> sessions = sessionRepository.findByStatus(SessionStatus.CHARGING);
+        LocalDateTime now = timeProvider.getNow();
+        for (ChargingSession s : sessions) {
+            if (s.getStartTime() == null) continue;
+            long minutes = Duration.between(s.getStartTime(), now).toMinutes();
+            double power = powerKw(s.getPile().getType());
+            double energy = minutes / 60.0 * power;
+            if (s.getRequest() != null && s.getRequest().getRequestedKwh() != null) {
+                energy = Math.min(energy, s.getRequest().getRequestedKwh());
+            }
+            s.setLiveMinutes(minutes);
+            s.setLiveEnergy(Math.round(energy * 100.0) / 100.0);
+            s.setLiveCost(Math.round(computeCost(s.getStartTime(), now, power, energy) * 100.0) / 100.0);
+        }
+        return sessions;
+    }
+
+    private double computeCost(LocalDateTime start, LocalDateTime end, double powerKw, double totalEnergy) {
+        double cost = 0;
+        double remaining = totalEnergy;
+        LocalDateTime t = start;
+        while (remaining > 0.001 && t.isBefore(end)) {
+            double rate = electricityPrice(t.getHour()) + 0.8;
+            int nextTransition = nextRateTransition(t.getHour());
+            LocalDateTime segEnd = t.withHour(nextTransition).withMinute(0).withSecond(0).withNano(0);
+            if (segEnd.isBefore(t) || segEnd.equals(t)) segEnd = segEnd.plusHours(nextTransition == 0 ? 24 : 0);
+            if (segEnd.isAfter(end)) segEnd = end;
+            double segHours = Duration.between(t, segEnd).toSeconds() / 3600.0;
+            double segEnergy = Math.min(segHours * powerKw, remaining);
+            cost += segEnergy * rate;
+            remaining -= segEnergy;
+            t = segEnd;
+        }
+        return cost;
+    }
+
+    private double electricityPrice(int hour) {
+        if ((hour >= 10 && hour < 15) || (hour >= 18 && hour < 21)) return 1.0;
+        if ((hour >= 7 && hour < 10) || (hour >= 15 && hour < 18) || (hour >= 21 && hour < 23)) return 0.7;
+        return 0.4;
+    }
+
+    private int nextRateTransition(int hour) {
+        int[] transitions = {7, 10, 15, 18, 21, 23};
+        for (int t : transitions) if (t > hour) return t;
+        return 7;
     }
 
     public List<ChargingSession> findOverdueCharging(LocalDateTime now) {
